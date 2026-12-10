@@ -1,0 +1,26 @@
+{
+  "name": "@sealedrun/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@circle-fin/w3s-pw-web-sdk": "^1.1.11",
+    "@tanstack/react-query": "^5.108.7",
+    "next": "15.1.9",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "viem": "^2.58.10",
+    "wagmi": "^3.7.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.0.2",
+    "typescript": "^5.7.2"
+  }
+}
