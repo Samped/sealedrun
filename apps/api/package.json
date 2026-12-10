@@ -1,0 +1,34 @@
+{
+  "name": "@sealedrun/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "vercel-build": "prisma generate --schema=prisma/schema.postgres.prisma && prisma db push --schema=prisma/schema.postgres.prisma --accept-data-loss && tsc",
+    "start": "node dist/server.js",
+    "db:push": "prisma db push",
+    "postinstall": "prisma generate",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@circle-fin/developer-controlled-wallets": "^10.8.1",
+    "@prisma/client": "^5.22.0",
+    "@sealedrun/arc": "*",
+    "@sealedrun/attest": "*",
+    "@sealedrun/morse": "*",
+    "cors": "^2.8.5",
+    "dotenv": "^18.0.10",
+    "express": "^4.21.2",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.2",
+    "prisma": "^5.22.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
