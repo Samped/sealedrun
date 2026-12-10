@@ -1,0 +1,38 @@
+{
+  "name": "@sealedrun/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for TEE-sealed agents, private A2A auctions, encrypted agent chat, dark-pool matching, Arc USDC escrow, and Morse privacy receipts.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "examples",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc"
+  },
+  "keywords": [
+    "arc",
+    "morse",
+    "tee",
+    "phala",
+    "agents",
+    "sealed-auction",
+    "private-chat",
+    "usdc",
+    "escrow"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}
