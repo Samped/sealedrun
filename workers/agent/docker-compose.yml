@@ -1,0 +1,14 @@
+# Phala / dstack deployment sketch — run execute logic inside CVM.
+# Local dev: use apps/api TEE_MODE=mock or run workers/agent/server.ts on :4100 as PHALA_WORKER_URL.
+
+services:
+  sealedrun-http-worker:
+    build: .
+    ports:
+      - "4100:4100"
+    environment:
+      TEE_MODE: mock
+      PORT: "4100"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true

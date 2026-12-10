@@ -1,0 +1,16 @@
+{
+  "template": "http_worker",
+  "version": 1,
+  "compose_hash": "sha256:fa3528d9da82d131d37d7e99f4958d72d0b7f5b083ccc835876024bb93031a9b",
+  "tools": [
+    "http.fetch",
+    "openai.chat"
+  ],
+  "allowed_hosts": [
+    "api.openai.com",
+    "httpbin.org"
+  ],
+  "max_http_calls": 5,
+  "image": "ghcr.io/samped/sealedrun-worker@sha256:a68e84b393563a4b3dc9e9cf329dbf79318d0c0e9727d3265254f0f204e83f91",
+  "phala_cvm": "dstack-app-zoyo3"
+}

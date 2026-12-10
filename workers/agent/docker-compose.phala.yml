@@ -1,0 +1,31 @@
+# SealedRun TEE worker — Phala Cloud (dstack) deployment.
+#
+# Before deploying:
+#   1. Image pushed: ghcr.io/samped/sealedrun-worker:0.1.0 (digest pinned below).
+#   2. Paste this file into the Phala Cloud dashboard (or deploy with `phala deploy`).
+#
+# No secrets are needed here: user secrets and tasks arrive sealed to the enclave's
+# RSA key (GET /pubkey), and the TDX quote comes from the dstack guest agent socket.
+
+services:
+  sealedrun-worker:
+    image: ghcr.io/samped/sealedrun-worker@sha256:a16ff3e3976814cc94a52a6538d15a2c0aec66ef44e725e16039b558925a2065
+    ports:
+      - "4100:4100"
+    environment:
+      TEE_MODE: phala
+      PORT: "4100"
+      DSTACK_SOCKET_PATH: /var/run/dstack.sock
+    volumes:
+      - /var/run/dstack.sock:/var/run/dstack.sock
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    restart: always
+    healthcheck:
+      # Fails (non-2xx) until the dstack guest agent can produce a quote.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4100/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
