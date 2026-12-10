@@ -282,7 +282,7 @@ export default function AgentsCatalogPage() {
                 </div>
               ) : null}
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", fontSize: "0.78rem" }}>
+              <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", fontSize: "0.78rem" }}>
                 <div>
                   <strong style={{ display: "block", marginBottom: "0.25rem" }}>Pinned TEE Compose Hash</strong>
                   <code className="mono muted" style={{ wordBreak: "break-all" }}>

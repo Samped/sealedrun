@@ -283,28 +283,9 @@ export default function DocsPage() {
       </div>
 
       {/* 3-Column Cursor Docs Shell */}
-      <div
-        style={{
-          maxWidth: 1320,
-          margin: "0 auto",
-          display: "grid",
-          gridTemplateColumns: "248px minmax(0, 1fr) 210px",
-          gap: "2.5rem",
-          padding: "2rem 1.5rem 5rem",
-          alignItems: "start",
-        }}
-      >
+      <div className="docs-shell">
         {/* Left Sidebar */}
-        <aside
-          style={{
-            position: "sticky",
-            top: 84,
-            display: "grid",
-            gap: "1.25rem",
-            paddingRight: "0.75rem",
-            borderRight: "1px solid #f0f0f2",
-          }}
-        >
+        <aside className="docs-sidebar">
           <div>
             <input
               type="search"
@@ -673,16 +654,7 @@ export default function DocsPage() {
           </div>
 
           {/* Cursor-style Previous / Next Cards */}
-          <footer
-            style={{
-              marginTop: "3rem",
-              paddingTop: "1.5rem",
-              borderTop: "1px solid #e4e4e7",
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: "1rem",
-            }}
-          >
+          <footer className="docs-pager">
             {prevTopic ? (
               <button
                 type="button"
@@ -746,16 +718,7 @@ export default function DocsPage() {
         </main>
 
         {/* Right Sticky "On this page" Sidebar */}
-        <aside
-          style={{
-            position: "sticky",
-            top: 84,
-            display: "grid",
-            gap: "1rem",
-            paddingLeft: "0.75rem",
-            borderLeft: "1px solid #f0f0f2",
-          }}
-        >
+        <aside className="docs-toc">
           <div style={{ fontSize: "0.72rem", fontWeight: 600, color: "#111113", letterSpacing: "0.02em" }}>
             On this page
           </div>

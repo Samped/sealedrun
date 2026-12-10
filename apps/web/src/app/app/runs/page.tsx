@@ -221,7 +221,7 @@ function RunsInner() {
 
           {tpl === "http_worker" ? (
             <>
-              <div style={{ display: "grid", gridTemplateColumns: "130px 1fr", gap: "0.6rem" }}>
+              <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "130px 1fr", gap: "0.6rem" }}>
                 <div className="field">
                   <label htmlFor="http-method">HTTP Method</label>
                   <select
@@ -247,7 +247,7 @@ function RunsInner() {
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
+              <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
                 <div className="field">
                   <label htmlFor="http-headers">Custom Headers (JSON)</label>
                   <input
@@ -312,7 +312,7 @@ function RunsInner() {
                 ))}
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
+              <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
                 <div className="field">
                   <label htmlFor="analyst-model">Model</label>
                   <select
@@ -371,7 +371,7 @@ function RunsInner() {
             </>
           ) : tpl === "webhook_stub" ? (
             <>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 220px 110px", gap: "0.6rem" }}>
+              <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "1fr 220px 110px", gap: "0.6rem" }}>
                 <div className="field">
                   <label htmlFor="wh-url">Target Webhook URL (HTTPS)</label>
                   <input

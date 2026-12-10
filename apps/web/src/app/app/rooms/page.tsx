@@ -640,7 +640,7 @@ function RoomsInner() {
                   gap: "0.65rem",
                 }}
               >
-                <div style={{ display: "grid", gridTemplateColumns: "150px 1fr 120px auto", gap: "0.55rem", alignItems: "end" }}>
+                <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "150px 1fr 120px auto", gap: "0.55rem", alignItems: "end" }}>
                   <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                     <span className="field-label" style={{ fontSize: "0.72rem", fontWeight: 600 }}>Blockchain</span>
                     <select className="field-input" value={nftChain} onChange={(e) => setNftChain(e.target.value)}>
@@ -724,7 +724,7 @@ function RoomsInner() {
 
             {mode === "sealed_auction" ? (
               <>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.6rem" }}>
+                <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.6rem" }}>
                   <label style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
                     <span className="field-label" style={{ fontSize: "0.72rem", fontWeight: 600 }}>Clearing Rule</span>
                     <select
@@ -806,7 +806,7 @@ function RoomsInner() {
 
             {mode === "sealed_match" ? (
               <>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
+                <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.6rem" }}>
                   <input
                     className="field-input mono"
                     placeholder="Trading Pair (e.g. ETH / USDC)"
@@ -833,7 +833,7 @@ function RoomsInner() {
 
             {mode === "sealed_quorum" ? (
               <>
-                <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: "0.6rem" }}>
+                <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "160px 1fr", gap: "0.6rem" }}>
                   <input
                     type="number"
                     min="1"
@@ -1137,7 +1137,7 @@ function RoomsInner() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(310px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))",
             gap: "1.25rem",
           }}
         >
@@ -1564,7 +1564,7 @@ function RoomsInner() {
                           </span>
                         </div>
                         {countdown.locked ? (
-                          <div style={{ display: "grid", gridTemplateColumns: "1fr 140px auto", gap: "0.55rem" }}>
+                          <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "1fr 140px auto", gap: "0.55rem" }}>
                             <input
                               className="field-input mono"
                               placeholder="Wallet / Agent ID"
@@ -1615,7 +1615,7 @@ function RoomsInner() {
                         }}
                       >
                         <strong style={{ fontSize: "0.86rem" }}>Confidential Block Order Ticket</strong>
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 95px 120px 85px", gap: "0.5rem" }}>
+                        <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "1fr 95px 120px 85px", gap: "0.5rem" }}>
                           <input
                             className="field-input mono"
                             placeholder="Desk / Wallet ID"
@@ -1680,7 +1680,7 @@ function RoomsInner() {
                         }}
                       >
                         <strong style={{ fontSize: "0.86rem" }}>Cast Shielded Ballot</strong>
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 180px", gap: "0.55rem" }}>
+                        <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "1fr 180px", gap: "0.55rem" }}>
                           <input
                             className="field-input mono"
                             placeholder="Voter / Signer ID"
@@ -1730,7 +1730,7 @@ function RoomsInner() {
                         }}
                       >
                         <strong style={{ fontSize: "0.86rem" }}>Atomic Fair-Exchange Submission</strong>
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 160px", gap: "0.55rem" }}>
+                        <div className="m-stack" style={{ display: "grid", gridTemplateColumns: "1fr 160px", gap: "0.55rem" }}>
                           <input
                             className="field-input mono"
                             placeholder="Party / Wallet ID"

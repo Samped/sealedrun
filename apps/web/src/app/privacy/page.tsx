@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
           gap: "1rem",
           marginBottom: "1.25rem",
         }}
