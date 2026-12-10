@@ -1,5 +1,6 @@
-import circleDevSdk from "@circle-fin/developer-controlled-wallets";
-const { initiateDeveloperControlledWalletsClient } = circleDevSdk;
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { initiateDeveloperControlledWalletsClient } = require("@circle-fin/developer-controlled-wallets") as typeof import("@circle-fin/developer-controlled-wallets");
 import {
   ARC_USDC,
   readRoomEscrowStatus,
