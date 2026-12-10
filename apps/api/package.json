@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "vercel-build": "prisma generate --schema=prisma/schema.postgres.prisma && prisma db push --schema=prisma/schema.postgres.prisma --accept-data-loss && tsc",
+    "vercel-build": "npm --prefix ../.. run build -w @sealedrun/attest -w @sealedrun/morse -w @sealedrun/arc && prisma generate --schema=prisma/schema.postgres.prisma && prisma db push --schema=prisma/schema.postgres.prisma --accept-data-loss && tsc",
     "start": "node dist/server.js",
     "db:push": "prisma db push",
     "postinstall": "prisma generate",
