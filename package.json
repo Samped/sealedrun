@@ -1,0 +1,21 @@
+{
+  "name": "sealedrun",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @sealedrun/api & npm run dev -w @sealedrun/web",
+    "dev:api": "npm run dev -w @sealedrun/api",
+    "dev:web": "npm run dev -w @sealedrun/web",
+    "build": "npm run build -w @sealedrun/attest && npm run build -w @sealedrun/morse && npm run build -w @sealedrun/arc && npm run build -w @sealedrun/sdk && npm run build -w @sealedrun/api && npm run build -w @sealedrun/web",
+    "db:push": "npm run db:push -w @sealedrun/api",
+    "test": "npm run test -w @sealedrun/api",
+    "lint": "npm run lint -w @sealedrun/web"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
