@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String         @id @default(cuid())
+  email              String         @unique
+  walletAddress      String?
+  circleWalletId     String?
+  agentWalletAddress String?
+  agentWalletKeyEnc  String?
+  createdAt          DateTime       @default(now())
+  sessions           Session[]
+  agents             AgentProfile[]
+}
+
+model Session {
+  id                  String   @id @default(cuid())
+  token               String   @unique
+  userId              String
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  circleUserToken     String?
+  circleEncryptionKey String?
+  expiresAt           DateTime
+  createdAt           DateTime @default(now())
+}
+
+model AgentProfile {
+  id               String         @id @default(cuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template         String
+  composeHash      String
+  name             String
+  visibility       String         @default("private")
+  publisherAddress String?
+  priceUsdc        Int            @default(1000000)
+  onChainAgentId   Int?
+  policyJson       String?
+  createdAt        DateTime       @default(now())
+  secrets          SealedSecret[]
+  runs             Run[]
+}
+
+model SealedSecret {
+  id                String       @id @default(cuid())
+  agentId           String
+  agent             AgentProfile @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  name              String
+  ciphertext        String
+  sealedAt          DateTime     @default(now())
+  composeHashAtSeal String
+
+  @@unique([agentId, name])
+}
+
+model Run {
+  id              String       @id @default(cuid())
+  agentId         String
+  agent           AgentProfile @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  task            String
+  taskSealed      Boolean      @default(false)
+  status          String       @default("pending_payment")
+  paymentStatus   String       @default("unpaid")
+  priceUsdc       Int          @default(0)
+  escrowTxHash    String?
+  settleTxHash    String?
+  summary         String?
+  actionLogJson   String?
+  attestationJson String?
+  quoteHex        String?
+  reportData      String?
+  teeType         String?
+  morseUrl        String?
+  morseEntry      String?
+  arcTxHash       String?
+  nonce           String?
+  createdAt       DateTime     @default(now())
+  completedAt     DateTime?
+}
+
+model Room {
+  id              String      @id @default(cuid())
+  title           String
+  mode            String
+  status          String      @default("open")
+  composeHash     String
+  configJson      String      @default("{}")
+  priceUsdc       Int         @default(1000000)
+  paymentStatus   String      @default("unpaid")
+  escrowTxHash    String?
+  settleTxHash    String?
+  resultJson      String?
+  transcriptRoot  String?
+  attestationJson String?
+  morseUrl        String?
+  morseEntry      String?
+  createdAt       DateTime    @default(now())
+  evaluatedAt     DateTime?
+  entries         RoomEntry[]
+}
+
+model RoomEntry {
+  id          String   @id @default(cuid())
+  roomId      String
+  room        Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  agentId     String
+  role        String   @default("participant")
+  ciphertext  String
+  payloadHash String
+  createdAt   DateTime @default(now())
+}
