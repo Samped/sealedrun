@@ -1,4 +1,5 @@
-import { initiateDeveloperControlledWalletsClient } from "@circle-fin/developer-controlled-wallets";
+import circleDevSdk from "@circle-fin/developer-controlled-wallets";
+const { initiateDeveloperControlledWalletsClient } = circleDevSdk;
 import {
   ARC_USDC,
   readRoomEscrowStatus,
