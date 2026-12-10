@@ -36,7 +36,7 @@ app.use(
 app.use(express.json({ limit: "5mb" }));
 
 let seedPromise: Promise<void> | null = null;
-app.use((_req, _res, next) => {
+function ensureSeeded() {
   if (!seedPromise) {
     seedPromise = seedPlatformCatalog()
       .then(() => console.log("[sealedrun-api] catalog seeded"))
@@ -45,9 +45,24 @@ app.use((_req, _res, next) => {
         seedPromise = null;
       });
   }
-  void seedPromise.then(() => next());
+  return seedPromise;
+}
+
+// Seed in the background so a slow or unavailable DB never blocks health checks.
+app.use((_req, _res, next) => {
+  void ensureSeeded();
+  next();
 });
 
 app.use(router);
+
+app.use(
+  (err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[sealedrun-api] unhandled error", err);
+    if (res.headersSent) return;
+    res.status(500).json({ error: message });
+  },
+);
 
 export default app;
