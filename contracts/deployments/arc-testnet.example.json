@@ -1,0 +1,13 @@
+{
+  "chainId": 5042002,
+  "rpcUrl": "https://rpc.testnet.arc.io",
+  "usdc": "0x3600000000000000000000000000000000000000",
+  "agentRegistry": "0x0000000000000000000000000000000000000000",
+  "runEscrow": "0x0000000000000000000000000000000000000000",
+  "platformAgents": {
+    "http_worker": 1,
+    "chat_agent": 2,
+    "webhook_stub": 3
+  },
+  "notes": "Deploy with: cd contracts && ARC_PRIVATE_KEY=0x... forge script script/Deploy.s.sol:Deploy --rpc-url https://rpc.testnet.arc.io --broadcast"
+}

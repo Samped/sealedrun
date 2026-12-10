@@ -1,0 +1,21 @@
+{
+  "chainId": 5042002,
+  "rpcUrl": "https://rpc.testnet.arc.io",
+  "usdc": "0x3600000000000000000000000000000000000000",
+  "agentRegistry": "0x31Bbe13831867f6B58999e4B25DB90769aB97033",
+  "runEscrow": "0xd1d5C6e4bc4f0EdbdB4b5a2647F769C3D4488dCD",
+  "sealedRoomEscrow": "0x0D327aeE11C57Ae15f281C3e89Fd49Cd9b23afFa",
+  "deployer": "0xD9792Bf937D9673ab08c452fE55Ec4e26632Be54",
+  "operator": "0xD9792Bf937D9673ab08c452fE55Ec4e26632Be54",
+  "treasury": "0xD9792Bf937D9673ab08c452fE55Ec4e26632Be54",
+  "platformAgents": {
+    "http_worker": { "id": 4, "priceUsdc": 250000, "composeHash": "sha256:fa3528d9da82d131d37d7e99f4958d72d0b7f5b083ccc835876024bb93031a9b", "registerTx": "0xc1457bbecd33b08395a5903db62d56d59b2eac536d909f9970d3b774d3c0acd9", "retiredPlaceholderId": 1, "retireTx": "0x145f962054363de4d9bb5c4b400f57b8569532fedcd6d216c7eb35f7630d38bb" },
+    "chat_agent": { "id": 2, "priceUsdc": 20000 },
+    "webhook_stub": { "id": 3, "priceUsdc": 10000 }
+  },
+  "explorer": {
+    "registry": "https://explorer.testnet.arc.io/address/0x31Bbe13831867f6B58999e4B25DB90769aB97033",
+    "escrow": "https://explorer.testnet.arc.io/address/0xd1d5C6e4bc4f0EdbdB4b5a2647F769C3D4488dCD",
+    "roomEscrow": "https://explorer.testnet.arc.io/address/0x0D327aeE11C57Ae15f281C3e89Fd49Cd9b23afFa"
+  }
+}
