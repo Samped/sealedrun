@@ -279,11 +279,11 @@ export default function RunDetailPage() {
       {err ? <div className="flash flash-err">{err}</div> : null}
 
       <div className="dash-grid-2">
-        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-          <section className="dash-panel">
-            <div className="dash-panel-head">
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
+          <section className="dash-panel" style={{ minWidth: 0, overflow: "hidden" }}>
+            <div className="dash-panel-head" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
               <h2>Agent Output &amp; Analysis</h2>
-              <div style={{ display: "flex", gap: "0.45rem", alignItems: "center" }}>
+              <div style={{ display: "flex", gap: "0.45rem", alignItems: "center", flexWrap: "wrap" }}>
                 {run.summary ? (
                   <>
                     <button
@@ -318,6 +318,9 @@ export default function RunDetailPage() {
                     borderRadius: 8,
                     padding: "1.1rem 1.25rem",
                     fontSize: "0.9rem",
+                    maxWidth: "100%",
+                    overflowWrap: "anywhere",
+                    wordBreak: "break-word",
                   }}
                 >
                   {renderFormattedOutput(run.summary)}

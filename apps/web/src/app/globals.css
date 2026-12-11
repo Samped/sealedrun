@@ -1183,11 +1183,16 @@ textarea {
   gap: 1rem;
 }
 
+.dash-grid-2 > * {
+  min-width: 0;
+}
+
 .dash-panel {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: #ffffff;
   overflow: hidden;
+  min-width: 0;
 }
 
 .dash-panel-head {
