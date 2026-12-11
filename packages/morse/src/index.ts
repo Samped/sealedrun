@@ -74,7 +74,26 @@ async function publishJsonEntry(
   await tmp.writeFile(file, JSON.stringify(payload, null, 2), "utf8");
 
   let cmd = "morse";
-  let args = ["--json", "-q", "--yes", "entry", "add", safeName, "--file", file];
+  const pubId = process.env.MORSE_PUBLICATION!.trim();
+  const collection = (process.env.MORSE_COLLECTION || "runs").trim();
+  let args = [
+    "--json",
+    "-q",
+    "--yes",
+    "--upload-relay",
+    "auto",
+    "entry",
+    "add",
+    safeName,
+    "--file",
+    file,
+    "-P",
+    pubId,
+    "-C",
+    collection,
+    "--epochs",
+    "1",
+  ];
   try {
     const req = createRequire(import.meta.url);
     const pkgPath = req.resolve("@arcadiasystems/morse-cli/package.json");
@@ -115,8 +134,8 @@ async function publishJsonEntry(
       } catch {
         // ignore
       }
-      finish({ ok: false, error: "morse CLI timed out after 15s" });
-    }, 15_000);
+      finish({ ok: false, error: "morse CLI timed out after 25s" });
+    }, 25_000);
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
     child.on("close", (code) => {
