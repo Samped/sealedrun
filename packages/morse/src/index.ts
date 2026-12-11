@@ -147,12 +147,17 @@ async function publishJsonEntry(
         return;
       }
       try {
-        const parsed = JSON.parse(out || "{}") as { view?: string; tx?: string };
+        const parsed = JSON.parse(out || "{}") as {
+          view?: string;
+          viewUrl?: string;
+          tx?: string;
+          digest?: string;
+        };
         finish({
           ok: true,
           entry_name: safeName,
-          view_url: parsed.view,
-          tx: parsed.tx,
+          view_url: parsed.viewUrl ?? parsed.view,
+          tx: parsed.digest ?? parsed.tx,
         });
       } catch {
         finish({ ok: true, entry_name: safeName });
