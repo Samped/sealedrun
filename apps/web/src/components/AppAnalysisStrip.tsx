@@ -24,28 +24,26 @@ export function AppAnalysisStrip() {
       .catch(() => null);
   }, []);
 
-  const cards = [
+  const metrics = [
     {
-      label: "Registered Agents",
+      kicker: "AGENTS",
       value: stats ? String(stats.total_agents) : "—",
-      sub: stats ? `${stats.template_count} TEE agent templates` : "Loading live count…",
+      detail: stats ? `${stats.template_count} TEE templates` : "Loading…",
     },
     {
-      label: "Sealed Runs",
+      kicker: "SEALED RUNS",
       value: stats ? String(stats.total_runs) : "—",
-      sub: stats ? `${stats.attested_runs} Intel TDX attested` : "Hardware-attested jobs",
+      detail: stats ? `${stats.attested_runs} TDX attested` : "Loading…",
     },
     {
-      label: "Sealed Work (Total)",
+      kicker: "SEALED WORK",
       value: stats ? String(stats.total_sealed_work) : "—",
-      sub: stats
-        ? `${stats.total_rooms} A2A rooms · ${stats.morse_receipts} Morse proofs`
-        : "Runs + A2A rooms",
+      detail: stats ? `${stats.total_rooms} A2A rooms · ${stats.morse_receipts} Morse` : "Loading…",
     },
     {
-      label: "Total Settled Cost",
+      kicker: "SETTLED COST",
       value: stats ? `$${stats.settled_usdc_display}` : "—",
-      sub: "USDC settled on Arc Testnet",
+      detail: "USDC on Arc Testnet",
     },
   ];
 
@@ -54,17 +52,17 @@ export function AppAnalysisStrip() {
       aria-label="App Analysis"
       style={{
         maxWidth: 1080,
-        margin: "0 auto",
-        padding: "2.5rem 1.25rem 0.5rem",
+        margin: "2.25rem auto 0",
+        padding: "0 1.25rem",
       }}
     >
       <div
         style={{
-          border: "1px solid rgba(0, 0, 0, 0.1)",
-          borderRadius: 14,
-          background: "#ffffff",
-          padding: "1.35rem 1.5rem",
-          boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
+          background: "#0b0b0d",
+          color: "#fafafa",
+          borderRadius: 16,
+          padding: "1.6rem 1.75rem",
+          border: "1px solid #27272a",
         }}
       >
         <div
@@ -74,100 +72,92 @@ export function AppAnalysisStrip() {
             alignItems: "center",
             flexWrap: "wrap",
             gap: "0.75rem",
-            marginBottom: "1.1rem",
+            paddingBottom: "1.25rem",
+            borderBottom: "1px solid rgba(255,255,255,0.08)",
           }}
         >
-          <div>
-            <p
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: "50%",
+                background: "#22c55e",
+                boxShadow: "0 0 10px rgba(34,197,94,0.7)",
+                display: "inline-block",
+              }}
+            />
+            <span
               className="mono"
               style={{
-                margin: 0,
-                fontSize: "0.7rem",
+                fontSize: "0.74rem",
+                letterSpacing: "0.09em",
                 textTransform: "uppercase",
-                letterSpacing: "0.08em",
-                color: "#71717a",
+                color: "#a1a1aa",
               }}
             >
-              App Analysis · Live Across SealedRun
-            </p>
-            <h2
-              style={{
-                margin: "0.2rem 0 0",
-                fontSize: "1.2rem",
-                fontWeight: 600,
-                letterSpacing: "-0.02em",
-                color: "#09090b",
-              }}
-            >
-              Real-time TEE agents, sealed work, and on-chain USDC settlement
-            </h2>
+              App Analysis · Live Protocol Telemetry
+            </span>
           </div>
           <span
             className="mono"
             style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.4rem",
               fontSize: "0.72rem",
-              color: "#166534",
-              background: "#f0fdf4",
-              border: "1px solid #bbf7d0",
-              padding: "0.28rem 0.65rem",
-              borderRadius: 999,
+              color: "#a1a1aa",
             }}
           >
-            <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: "50%",
-                background: "#16a34a",
-                display: "inline-block",
-              }}
-            />
-            Live · Phala TDX + Arc + Morse
+            Intel TDX · Arc USDC · Morse Sui
           </span>
         </div>
 
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-            gap: "0.85rem",
+            gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+            gap: "1.25rem",
+            paddingTop: "1.35rem",
           }}
         >
-          {cards.map((c) => (
+          {metrics.map((m, i) => (
             <div
-              key={c.label}
+              key={m.kicker}
               style={{
-                border: "1px solid #e4e4e7",
-                borderRadius: 10,
-                padding: "1rem 1.1rem",
-                background: "#fafafa",
+                paddingLeft: i > 0 ? "0.25rem" : 0,
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.3rem",
               }}
             >
-              <div
+              <span
+                className="mono"
                 style={{
-                  fontSize: "0.74rem",
-                  fontWeight: 500,
+                  fontSize: "0.68rem",
+                  letterSpacing: "0.08em",
                   color: "#71717a",
                 }}
               >
-                {c.label}
-              </div>
-              <div
+                {m.kicker}
+              </span>
+              <span
                 className="mono"
                 style={{
-                  fontSize: "1.65rem",
+                  fontSize: "2rem",
                   fontWeight: 700,
                   letterSpacing: "-0.03em",
-                  color: "#09090b",
-                  margin: "0.3rem 0 0.25rem",
+                  color: "#ffffff",
+                  lineHeight: 1.1,
                 }}
               >
-                {c.value}
-              </div>
-              <div style={{ fontSize: "0.74rem", color: "#52525b" }}>{c.sub}</div>
+                {m.value}
+              </span>
+              <span
+                style={{
+                  fontSize: "0.76rem",
+                  color: "#a1a1aa",
+                }}
+              >
+                {m.detail}
+              </span>
             </div>
           ))}
         </div>
