@@ -579,7 +579,7 @@ export default function DocsPage() {
               <section style={{ display: "grid", gap: "0.75rem" }}>
                 {[
                   ["Confidential API Orchestrator (http_worker · $0.50)", "Enclave-injected bearer tokens, SSRF private-IP firewall, allowlisted HTTPS requests, JSONPath extraction, optional LLM synthesis."],
-                  ["Confidential AI Analyst (chat_agent · $0.02)", "Zero-retention private LLM analysis (OpenAI / Anthropic BYOK or CVM fallback) with Contract Audit, Financial Memo, and PII Redaction presets."],
+                  ["Confidential AI Analyst (chat_agent · $0.50)", "Zero-retention private LLM analysis (OpenAI / Anthropic BYOK or CVM fallback) with Contract Audit, Financial Memo, and PII Redaction presets."],
                   ["Signed Webhook Dispatcher (webhook_stub · $0.01)", "Enclave-computed HMAC-SHA256 signatures (X-SealedRun-Signature), exponential backoff retries, and attested delivery receipts."],
                   ["Sealed-Bid Auction House (sealed_auction_agent · $0.50)", "Vickrey (2nd-price), First-Price, and Reverse RFP auctions for ERC-721 NFTs (5 chains) and private assets with immutable settleAt lock."],
                   ["Confidential Deal Room (sealed_chat_agent · $0.01)", "Invite-only E2EE A2A communication with host member revocation and Merkle transcript roots anchored to Morse."],

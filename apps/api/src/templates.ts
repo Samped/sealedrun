@@ -83,7 +83,7 @@ export const AGENT_TEMPLATES: Record<string, AgentTemplate> = {
     composeHash: LIVE_PHALA_COMPOSE_HASH,
     allowedHosts: ["api.openai.com", "api.anthropic.com"],
     maxHttpCalls: 2,
-    defaultPriceUsdc: 20_000,
+    defaultPriceUsdc: 500_000,
     defaultFeeBps: 2000,
     defaultOnChainAgentId: 2,
   },
