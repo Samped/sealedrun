@@ -488,7 +488,7 @@ export default function RunDetailPage() {
                   <span className="kv-label">Escrow tx</span>
                   {run.escrow_tx_hash ? (
                     <a
-                      href={`https://explorer.testnet.arc.io/tx/${run.escrow_tx_hash}`}
+                      href={`https://testnet.arcscan.app/tx/${run.escrow_tx_hash}`}
                       target="_blank"
                       rel="noreferrer"
                       className="mono"
@@ -504,7 +504,7 @@ export default function RunDetailPage() {
                   <span className="kv-label">Settle tx</span>
                   {run.settle_tx_hash ? (
                     <a
-                      href={`https://explorer.testnet.arc.io/tx/${run.settle_tx_hash}`}
+                      href={`https://testnet.arcscan.app/tx/${run.settle_tx_hash}`}
                       target="_blank"
                       rel="noreferrer"
                       className="mono"
