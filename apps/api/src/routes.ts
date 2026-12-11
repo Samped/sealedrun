@@ -2,6 +2,7 @@ import { Router } from "express";
 import type { Request } from "express";
 import { z } from "zod";
 import { paymentConfigPublic, readUsdcBalance, runIdToBytes32 } from "@sealedrun/arc";
+import { publishRunReceipt } from "@sealedrun/morse";
 import { prisma } from "./db.js";
 import {
   requireAuth,
@@ -588,6 +589,50 @@ router.get("/v1/runs/:id", requireAuth, async (req, res) => {
     return;
   }
   res.json(serializeRun(run));
+});
+
+/**
+ * Publish the Morse receipt for a completed run in its own serverless invocation,
+ * so Walrus/Sui latency never blocks the TEE execution request.
+ */
+router.post("/v1/runs/:id/publish-morse", requireAuth, async (req, res) => {
+  const user = (req as typeof req & { user: { id: string } }).user;
+  try {
+    const run = await prisma.run.findFirst({
+      where: { id: paramId(req), agent: { userId: user.id } },
+    });
+    if (!run) {
+      res.status(404).json({ error: "Run not found" });
+      return;
+    }
+    if (run.morseEntry) {
+      res.json({ ok: true, already_published: true, morse_entry: run.morseEntry, morse_url: run.morseUrl });
+      return;
+    }
+    if (run.status !== "attested_ok" || !run.attestationJson) {
+      res.status(409).json({ error: "Run is not attested yet" });
+      return;
+    }
+    const attestation = JSON.parse(run.attestationJson);
+    const morse = await publishRunReceipt(attestation, {
+      status_line: "attested_ok (arc_settled)",
+      arc_tx_hash: run.settleTxHash ?? run.arcTxHash ?? null,
+    });
+    if (!morse.ok) {
+      res.status(502).json({
+        ok: false,
+        error: "reason" in morse ? morse.reason : morse.error,
+      });
+      return;
+    }
+    await prisma.run.update({
+      where: { id: run.id },
+      data: { morseEntry: morse.entry_name, morseUrl: morse.view_url ?? null },
+    });
+    res.json({ ok: true, morse_entry: morse.entry_name, morse_url: morse.view_url ?? null });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e instanceof Error ? e.message : "Morse publish failed" });
+  }
 });
 
 router.get("/v1/runs/:id/attestation", requireAuth, async (req, res) => {

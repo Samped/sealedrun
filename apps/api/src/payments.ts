@@ -1,6 +1,5 @@
 import { confirmFund, refundRun, settleRun } from "@sealedrun/arc";
 import { circleAutonomousFundRun } from "./agentWallet.js";
-import { publishRunReceipt } from "@sealedrun/morse";
 import type { AttestationBundle } from "@sealedrun/attest";
 import { prisma } from "./db.js";
 import { AGENT_TEMPLATES } from "./templates.js";
@@ -103,19 +102,10 @@ async function settleAndUpdateMorse(
     },
   });
 
-  const morse = await publishRunReceipt(attestation, {
-    status_line: `attested_ok (${toolCount} tools, arc_settled)`,
-    arc_tx_hash: settle.tx_hash,
-  });
-  if (morse.ok) {
-    await prisma.run.update({
-      where: { id: runId },
-      data: {
-        morseUrl: morse.view_url ?? undefined,
-        morseEntry: morse.entry_name,
-      },
-    });
-  }
+  // Morse receipt is published by POST /v1/runs/:id/publish-morse in its own invocation
+  // (Walrus/Sui latency must not block the TEE request). `attestation`/`toolCount` kept for callers.
+  void attestation;
+  void toolCount;
 }
 
 export async function autonomousFundRun(runId: string, userId: string) {

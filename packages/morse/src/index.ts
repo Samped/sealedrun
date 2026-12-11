@@ -134,8 +134,8 @@ async function publishJsonEntry(
       } catch {
         // ignore
       }
-      finish({ ok: false, error: "morse CLI timed out after 25s" });
-    }, 25_000);
+      finish({ ok: false, error: "morse CLI timed out after 55s" });
+    }, 55_000);
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
     child.on("close", (code) => {
