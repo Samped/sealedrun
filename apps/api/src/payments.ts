@@ -143,7 +143,7 @@ export async function autonomousFundRun(runId: string, userId: string) {
       escrowTxHash: res.tx_hash,
     },
   });
-  void startRunAfterFund(run.id);
+  await startRunAfterFund(run.id);
   return res;
 }
 
@@ -163,6 +163,6 @@ export async function markFunded(runId: string, txHash: string | undefined, pric
       escrowTxHash: confirmed.tx_hash,
     },
   });
-  void startRunAfterFund(runId);
+  await startRunAfterFund(runId);
   return confirmed;
 }
