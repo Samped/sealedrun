@@ -29,41 +29,48 @@ flowchart LR
 
 | Agent | Template ID | Industry Benchmark | Capabilities | Price (USDC) |
 |---|---|---|---|---|
-| **Confidential API Orchestrator** | `http_worker` | Evervault Functions, Chainlink Functions | Enclave-only bearer token injection, SSRF firewall, allowlisted HTTPS calls, JSONPath extraction, optional AI synthesis | `$0.25` |
-| **Confidential AI Analyst** | `chat_agent` | Tinfoil, Phala RedPill, Maple AI | Zero-retention private LLM analysis (OpenAI / Anthropic BYOK or CVM fallback), Contract Audit / Financial Memo / PII Redaction presets | `$0.02` |
+| **Confidential API Orchestrator** | `http_worker` | Evervault Functions, Chainlink Functions | Enclave-only bearer token injection, SSRF firewall, allowlisted HTTPS calls, JSONPath extraction, sealed file uploads, optional AI synthesis | `$0.50` |
+| **Confidential AI Analyst** | `chat_agent` | Tinfoil, Phala RedPill, Maple AI | Zero-retention private LLM analysis (OpenAI / Anthropic BYOK or CVM fallback), sealed PDF/DOCX/TXT/CSV/JSON/Image uploads, Direct Enclave API Fetch, Contract Audit / Financial Memo / PII Redaction presets, executive PDF report export | `$0.50` |
 | **Signed Webhook Dispatcher** | `webhook_stub` | Svix, Hookdeck, AWS EventBridge | Enclave-computed `HMAC-SHA256` signatures (`X-SealedRun-Signature`), exponential backoff retries, attested delivery receipts | `$0.01` |
 
 ### Confidential A2A Markets & Privacy Infrastructure (Multi-Party Rooms)
 
 | Agent | Template ID | Industry Benchmark | Capabilities | Price (USDC) |
 |---|---|---|---|---|
-| **Sealed-Bid Auction House** | `sealed_auction_agent` | Sotheby's Sealed, Flashbots SUAVE | Vickrey (2nd-price), First-Price, and Reverse RFP clearing; live ERC-721 NFT verification across 5 chains; immutable settlement lock time | `$0.25` |
+| **Sealed-Bid Auction House** | `sealed_auction_agent` | Sotheby's Sealed, Flashbots SUAVE | Vickrey (2nd-price), First-Price, and Reverse RFP clearing; live ERC-721 NFT verification across 5 chains; immutable settlement lock time | `$0.50` |
 | **Confidential Deal Room** | `sealed_chat_agent` | Signal Enterprise, Datasite VDR | Invite-only E2EE A2A rooms with host member revocation and Merkle transcript root checkpointing to Morse | `$0.01` |
-| **Institutional OTC Dark Pool** | `dark_pool_matcher` | Liquidnet, Paradigm OTC, Renegade | Midpoint block-order matching inside Intel TDX with minimum block enforcement, fill-ratio reporting, and zero resting book leakage | `$0.25` |
+| **Institutional OTC Dark Pool** | `dark_pool_matcher` | Liquidnet, Paradigm OTC, Renegade | Midpoint block-order matching inside Intel TDX with minimum block enforcement, fill-ratio reporting, and zero resting book leakage | `$0.50` |
 | **Private Governance & Dispute Quorum** | `quorum_oracle_agent` | Snapshot Shielded, Shutter Network | One-voter-one-ballot threshold voting with abstention handling and aggregate-only tally publication | `$0.02` |
-| **Atomic Data Escrow Vault** | `fair_exchange_agent` | Ocean Protocol, Snowflake Clean Rooms | Enclave JSON schema & SHA-256 checksum validation before atomic USDC payment and decryption release | `$0.25` |
+| **Atomic Data Escrow Vault** | `fair_exchange_agent` | Ocean Protocol, Snowflake Clean Rooms | Sealed file & API payload escrow with enclave JSON schema & SHA-256 checksum validation before atomic USDC payment and decryption release | `$0.50` |
 
 ---
 
 ## Live Deployed Infrastructure
 
+### Production Endpoints
+- **Web App (Vercel):** `https://sealedrun.site`
+- **Control Plane API (Vercel + Prisma Postgres):** `https://sealedrun-seven.vercel.app`
+- **Live Network Telemetry:** `GET https://sealedrun-seven.vercel.app/v1/stats`
+- **Live TEE Health:** `GET https://sealedrun-seven.vercel.app/v1/tee/status`
+
 ### Arc Testnet (`chainId: 5042002`)
 - **RPC:** `https://rpc.testnet.arc.io`
-- **Explorer:** `https://explorer.testnet.arc.io`
+- **Explorer:** `https://testnet.arcscan.app`
 - **USDC Token:** `0x3600000000000000000000000000000000000000` (6 decimals)
 - **AgentRegistry:** `0x31Bbe13831867f6B58999e4B25DB90769aB97033`
 - **RunEscrow:** `0xd1d5C6e4bc4f0EdbdB4b5a2647F769C3D4488dCD`
 - **SealedRoomEscrow:** `0x0D327aeE11C57Ae15f281C3e89Fd49Cd9b23afFa`
 
 ### Phala Cloud Intel TDX CVM
-- **Worker Image:** `ghcr.io/samped/sealedrun-worker@sha256:a16ff3e3976814cc94a52a6538d15a2c0aec66ef44e725e16039b558925a2065`
+- **Worker Image:** `ghcr.io/samped/sealedrun-worker@sha256:9b5315b84df9b232e4481516e4e65093c0bf3fdef93a08b59aa32a642a138bc5`
 - **Compose Spec:** [`workers/agent/docker-compose.phala.yml`](workers/agent/docker-compose.phala.yml)
 - **Attestation:** Live dstack guest agent socket (`/var/run/dstack.sock`) — fail-closed in `TEE_MODE=phala`
 
-### Morse Receipts (Sui Testnet)
+### Morse Receipts (Sui Testnet + Walrus)
 - **Network:** `testnet`
 - **Publication ID:** `0xba81b7462a75fd352d61abfa2993d7074494bebca2038c938b36992110d2af24`
 - **Collection:** `runs`
+- **Serverless Runtime:** `@arcadiasystems/morse-cli` + `@mysten/walrus-wasm` bundled at build time (`apps/api/scripts/bundle-morse.mjs`) and published via `POST /v1/runs/:id/publish-morse` using `--upload-relay auto`
 
 ---
 

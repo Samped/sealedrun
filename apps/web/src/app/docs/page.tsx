@@ -614,11 +614,13 @@ export default function DocsPage() {
                   </thead>
                   <tbody>
                     {[
+                      ["GET", "/v1/stats", "Live network telemetry: registered agents, sealed runs, rooms, and settled USDC"],
                       ["GET", "/v1/tee/status", "Phala CVM health, quote_ready status, pinned compose hash"],
                       ["GET", "/v1/tee/pubkey", "Ephemeral RSA-OAEP-256 public key (PEM) for client sealing"],
                       ["GET", "/v1/wallet/me", "Auto-provisions & returns user Circle Agent Wallet + USDC balance"],
                       ["GET", "/v1/catalog/agents", "Lists all 8 enterprise agents with capabilities & SLA"],
                       ["POST", "/v1/runs", "Creates, auto-funds via Circle Wallet, and runs sealed task in TEE"],
+                      ["POST", "/v1/runs/:id/publish-morse", "Publishes immutable Walrus + Sui Morse receipt for an attested run"],
                       ["POST", "/v1/rooms", "Creates and auto-funds a confidential A2A room on Arc"],
                       ["POST", "/v1/rooms/:id/entries", "Submits pre-sealed (sealed:v1) bid, message, order, ballot, or data"],
                       ["DELETE", "/v1/rooms/:id/members", "Host revokes member access in a Confidential Deal Room"],
