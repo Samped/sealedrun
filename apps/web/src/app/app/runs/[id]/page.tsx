@@ -297,122 +297,7 @@ export default function RunDetailPage() {
 
       {err ? <div className="flash flash-err">{err}</div> : null}
 
-      <div className="dash-grid-2">
-        <div style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
-
-          {run.action_log && run.action_log.length > 0 ? (
-            <section className="dash-panel">
-              <div className="dash-panel-head">
-                <h2>Action log</h2>
-                <span className="mono muted">{run.action_log.length} calls</span>
-              </div>
-              <div className="table-wrap">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>Tool</th>
-                      <th>Input hash</th>
-                      <th>Output hash</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {run.action_log.map((entry) => (
-                      <tr key={entry.seq}>
-                        <td className="mono">{entry.seq}</td>
-                        <td className="mono">{entry.tool}</td>
-                        <td className="mono muted">{entry.input_hash.slice(0, 14)}…</td>
-                        <td className="mono muted">{entry.output_hash.slice(0, 14)}…</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          ) : null}
-
-          {run.attestation ? (
-            <section className="dash-panel">
-              <div className="dash-panel-head">
-                <h2>Attestation bundle</h2>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={downloadAttestation}>
-                  Download
-                </button>
-              </div>
-              <div className="dash-panel-body">
-                <pre className="code-block">{JSON.stringify(run.attestation, null, 2)}</pre>
-              </div>
-            </section>
-          ) : null}
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-          <PaymentStepper run={run} onUpdated={setRun} />
-
-          <section className="dash-panel">
-            <div className="dash-panel-head">
-              <h3>Verification &amp; receipts</h3>
-            </div>
-            <div className="dash-panel-body">
-              <div className="kv-list">
-                <div className="kv-row">
-                  <span className="kv-label">Morse receipt</span>
-                  {run.morse_url ? (
-                    <a
-                      href={run.morse_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mono"
-                      style={{ textDecoration: "underline" }}
-                    >
-                      {run.morse_entry || "Open →"}
-                    </a>
-                  ) : (
-                    <span className="mono muted">{run.morse_entry || "Not published"}</span>
-                  )}
-                </div>
-                <div className="kv-row">
-                  <span className="kv-label">Escrow tx</span>
-                  {run.escrow_tx_hash ? (
-                    <a
-                      href={`https://testnet.arcscan.app/tx/${run.escrow_tx_hash}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mono"
-                      style={{ textDecoration: "underline" }}
-                    >
-                      {run.escrow_tx_hash.slice(0, 14)}…
-                    </a>
-                  ) : (
-                    <span className="mono muted">—</span>
-                  )}
-                </div>
-                <div className="kv-row">
-                  <span className="kv-label">Settle tx</span>
-                  {run.settle_tx_hash ? (
-                    <a
-                      href={`https://testnet.arcscan.app/tx/${run.settle_tx_hash}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mono"
-                      style={{ textDecoration: "underline" }}
-                    >
-                      {run.settle_tx_hash.slice(0, 14)}…
-                    </a>
-                  ) : (
-                    <span className="mono muted">—</span>
-                  )}
-                </div>
-                <div className="kv-row">
-                  <span className="kv-label">On-chain run ID</span>
-                  <span className="mono muted">{run.on_chain_run_id.slice(0, 14)}…</span>
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-      </div>
-      <div style={{ marginTop: "1.25rem", minWidth: 0 }}>
+      <div style={{ marginBottom: "1.25rem", minWidth: 0 }}>
       <section className="dash-panel" style={{ minWidth: 0, overflow: "hidden" }}>
         <div className="dash-panel-head" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
           <h2>Agent Output &amp; Analysis</h2>
@@ -547,6 +432,122 @@ export default function RunDetailPage() {
           </p>
         </div>
       </section>
+      </div>
+
+      <div className="dash-grid-2">
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
+
+          {run.action_log && run.action_log.length > 0 ? (
+            <section className="dash-panel">
+              <div className="dash-panel-head">
+                <h2>Action log</h2>
+                <span className="mono muted">{run.action_log.length} calls</span>
+              </div>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Tool</th>
+                      <th>Input hash</th>
+                      <th>Output hash</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {run.action_log.map((entry) => (
+                      <tr key={entry.seq}>
+                        <td className="mono">{entry.seq}</td>
+                        <td className="mono">{entry.tool}</td>
+                        <td className="mono muted">{entry.input_hash.slice(0, 14)}…</td>
+                        <td className="mono muted">{entry.output_hash.slice(0, 14)}…</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
+
+          {run.attestation ? (
+            <section className="dash-panel">
+              <div className="dash-panel-head">
+                <h2>Attestation bundle</h2>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={downloadAttestation}>
+                  Download
+                </button>
+              </div>
+              <div className="dash-panel-body">
+                <pre className="code-block">{JSON.stringify(run.attestation, null, 2)}</pre>
+              </div>
+            </section>
+          ) : null}
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          <PaymentStepper run={run} onUpdated={setRun} />
+
+          <section className="dash-panel">
+            <div className="dash-panel-head">
+              <h3>Verification &amp; receipts</h3>
+            </div>
+            <div className="dash-panel-body">
+              <div className="kv-list">
+                <div className="kv-row">
+                  <span className="kv-label">Morse receipt</span>
+                  {run.morse_url ? (
+                    <a
+                      href={run.morse_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mono"
+                      style={{ textDecoration: "underline" }}
+                    >
+                      {run.morse_entry || "Open →"}
+                    </a>
+                  ) : (
+                    <span className="mono muted">{run.morse_entry || "Not published"}</span>
+                  )}
+                </div>
+                <div className="kv-row">
+                  <span className="kv-label">Escrow tx</span>
+                  {run.escrow_tx_hash ? (
+                    <a
+                      href={`https://testnet.arcscan.app/tx/${run.escrow_tx_hash}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mono"
+                      style={{ textDecoration: "underline" }}
+                    >
+                      {run.escrow_tx_hash.slice(0, 14)}…
+                    </a>
+                  ) : (
+                    <span className="mono muted">—</span>
+                  )}
+                </div>
+                <div className="kv-row">
+                  <span className="kv-label">Settle tx</span>
+                  {run.settle_tx_hash ? (
+                    <a
+                      href={`https://testnet.arcscan.app/tx/${run.settle_tx_hash}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mono"
+                      style={{ textDecoration: "underline" }}
+                    >
+                      {run.settle_tx_hash.slice(0, 14)}…
+                    </a>
+                  ) : (
+                    <span className="mono muted">—</span>
+                  )}
+                </div>
+                <div className="kv-row">
+                  <span className="kv-label">On-chain run ID</span>
+                  <span className="mono muted">{run.on_chain_run_id.slice(0, 14)}…</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   );
