@@ -35,8 +35,8 @@ export function AppAnalysisStrip() {
     <section
       aria-label="App Analysis"
       style={{
-        maxWidth: 1080,
-        margin: "1.75rem auto 0",
+        maxWidth: 1180,
+        margin: "2.25rem auto 0.5rem",
         padding: "0 1.25rem",
       }}
     >
@@ -46,35 +46,36 @@ export function AppAnalysisStrip() {
           alignItems: "center",
           justifyContent: "space-between",
           flexWrap: "wrap",
-          gap: "0.75rem 1.5rem",
+          gap: "1rem 2rem",
           background: "#0b0b0d",
           color: "#fafafa",
-          borderRadius: 12,
-          padding: "0.85rem 1.35rem",
+          borderRadius: 16,
+          padding: "1.45rem 2rem",
           border: "1px solid #27272a",
         }}
       >
-        <div style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: "0.6rem" }}>
           <span
             style={{
-              width: 7,
-              height: 7,
+              width: 9,
+              height: 9,
               borderRadius: "50%",
               background: "#22c55e",
-              boxShadow: "0 0 8px rgba(34,197,94,0.75)",
+              boxShadow: "0 0 10px rgba(34,197,94,0.8)",
               display: "inline-block",
             }}
           />
           <span
             className="mono"
             style={{
-              fontSize: "0.72rem",
-              letterSpacing: "0.08em",
+              fontSize: "0.82rem",
+              fontWeight: 600,
+              letterSpacing: "0.09em",
               textTransform: "uppercase",
-              color: "#a1a1aa",
+              color: "#d4d4d8",
             }}
           >
-            Live
+            Live Analysis
           </span>
         </div>
 
@@ -83,7 +84,7 @@ export function AppAnalysisStrip() {
             display: "flex",
             alignItems: "center",
             flexWrap: "wrap",
-            gap: "0.75rem 1.75rem",
+            gap: "1rem 2.25rem",
             flex: "1 1 auto",
             justifyContent: "space-around",
           }}
@@ -94,23 +95,25 @@ export function AppAnalysisStrip() {
               style={{
                 display: "inline-flex",
                 alignItems: "baseline",
-                gap: "0.45rem",
+                gap: "0.55rem",
               }}
             >
               <span
                 className="mono"
                 style={{
-                  fontSize: "1.05rem",
+                  fontSize: "1.6rem",
                   fontWeight: 700,
                   color: "#ffffff",
-                  letterSpacing: "-0.02em",
+                  letterSpacing: "-0.03em",
+                  lineHeight: 1.1,
                 }}
               >
                 {item.value}
               </span>
               <span
                 style={{
-                  fontSize: "0.75rem",
+                  fontSize: "0.88rem",
+                  fontWeight: 500,
                   color: "#a1a1aa",
                 }}
               >
