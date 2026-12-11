@@ -62,7 +62,7 @@ flowchart LR
 - **SealedRoomEscrow:** `0x0D327aeE11C57Ae15f281C3e89Fd49Cd9b23afFa`
 
 ### Phala Cloud Intel TDX CVM
-- **Worker Image:** `ghcr.io/samped/sealedrun-worker@sha256:366c16644136d496b75f64a5206b8f244eabd13ced3f7250f35409ba631667c4`
+- **Worker Image:** `ghcr.io/samped/sealedrun-worker@sha256:58d9f33a4ba429cb9c17a8133a5cc83f9a078b7df42fe3c45044f54798292aa3`
 - **Compose Spec:** [`workers/agent/docker-compose.phala.yml`](workers/agent/docker-compose.phala.yml)
 - **Attestation:** Live dstack guest agent socket (`/var/run/dstack.sock`) — fail-closed in `TEE_MODE=phala`
 

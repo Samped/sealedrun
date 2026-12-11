@@ -755,8 +755,15 @@ app.post("/run", async (req, res) => {
     }
 
     const rawSummary = sections.join("\n\n") || `TEE executed (${plaintextTask.length} chars).`;
-    const replyKey =
-      parsedTask && typeof parsedTask.reply_key === "string" ? parsedTask.reply_key.trim() : "";
+    let replyKey = "";
+    try {
+      const parsedReply = JSON.parse(plaintextTask) as Record<string, unknown>;
+      if (typeof parsedReply?.reply_key === "string") {
+        replyKey = parsedReply.reply_key.trim();
+      }
+    } catch {
+      // plaintextTask was not JSON
+    }
     const summary = replyKey ? encryptReportOutput(rawSummary, replyKey) : rawSummary;
 
     const nonce = randomBytes(32).toString("hex");
