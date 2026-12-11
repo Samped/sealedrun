@@ -101,12 +101,27 @@ async function publishJsonEntry(
     const child = spawn(cmd, args, { env, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     let err = "";
+    let settled = false;
+    const finish = (result: MorsePublishResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      void tmp.unlink(file).catch(() => {});
+      resolve(result);
+    };
+    const timer = setTimeout(() => {
+      try {
+        child.kill("SIGKILL");
+      } catch {
+        // ignore
+      }
+      finish({ ok: false, error: "morse CLI timed out after 15s" });
+    }, 15_000);
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
     child.on("close", (code) => {
-      void tmp.unlink(file).catch(() => {});
       if (code !== 0) {
-        resolve({
+        finish({
           ok: false,
           error: (err || out || `morse exit ${code}`).trim().slice(0, 500),
         });
@@ -114,18 +129,18 @@ async function publishJsonEntry(
       }
       try {
         const parsed = JSON.parse(out || "{}") as { view?: string; tx?: string };
-        resolve({
+        finish({
           ok: true,
           entry_name: safeName,
           view_url: parsed.view,
           tx: parsed.tx,
         });
       } catch {
-        resolve({ ok: true, entry_name: safeName });
+        finish({ ok: true, entry_name: safeName });
       }
     });
     child.on("error", (e) => {
-      resolve({
+      finish({
         ok: false,
         error: e.message.includes("ENOENT")
           ? "morse CLI not installed (npm i -g @arcadiasystems/morse-cli)"

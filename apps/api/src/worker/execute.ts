@@ -2,7 +2,6 @@ import {
   buildAttestationBundle,
   type ActionLogEntry,
 } from "@sealedrun/attest";
-import { publishRunReceipt } from "@sealedrun/morse";
 import type { AgentTemplate } from "../templates.js";
 
 export type AgentPolicy = {
@@ -50,13 +49,5 @@ export async function executeRun(input: ExecuteInput): Promise<ExecuteOutput> {
   }
 
   const out = (await res.json()) as ExecuteOutput;
-  const morse = await publishRunReceipt(out.attestation, {
-    status_line: `attested_ok (${out.action_log.length} tools)`,
-    arc_tx_hash: input.arc_tx_hash ?? null,
-  });
-  if (morse.ok) {
-    out.morse_entry = morse.entry_name;
-    out.morse_url = morse.view_url;
-  }
   return out;
 }
