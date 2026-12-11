@@ -232,8 +232,14 @@ export default function RunDetailPage() {
   ${metaBadges.length ? `<div class="badges">${metaBadges.map((b) => `<span class="badge">${escapeHtml(b)}</span>`).join("")}</div>` : ""}
   <div class="content">${htmlBody}</div>
   <div class="ftr">
-    <span>Verified Hardware TEE Execution · sealedrun.site</span>
-    <span>Attestation: ${escapeHtml((run.attestation as { tee_type?: string } | null)?.tee_type || "pending")}</span>
+    <div>
+      <div><strong>Arc Tx:</strong> ${escapeHtml(run.settle_tx_hash || run.arc_tx_hash || run.escrow_tx_hash || "pending")}</div>
+      <div><strong>Morse Receipt:</strong> ${escapeHtml(run.morse_entry || "pending")}</div>
+    </div>
+    <div style="text-align:right">
+      <div>Verified Hardware TEE · sealedrun.site</div>
+      <div>Attestation: ${escapeHtml((run.attestation as { tee_type?: string } | null)?.tee_type || "pending")}</div>
+    </div>
   </div>
   <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
 </body>
@@ -321,6 +327,58 @@ export default function RunDetailPage() {
                   Output will appear once escrow is funded and execution completes.
                 </p>
               )}
+
+              <div
+                style={{
+                  marginTop: "1rem",
+                  padding: "0.75rem 0.9rem",
+                  borderRadius: 8,
+                  background: "#fafafa",
+                  border: "1px solid #e4e4e7",
+                  display: "grid",
+                  gap: "0.45rem",
+                  fontSize: "0.76rem",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <span className="muted" style={{ fontWeight: 600 }}>Arc Transaction Hash</span>
+                  {run.settle_tx_hash || run.arc_tx_hash || run.escrow_tx_hash ? (
+                    <a
+                      href={`https://testnet.arcscan.app/tx/${run.settle_tx_hash || run.arc_tx_hash || run.escrow_tx_hash}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mono"
+                      style={{ color: "#18181b", textDecoration: "underline", wordBreak: "break-all" }}
+                    >
+                      {run.settle_tx_hash || run.arc_tx_hash || run.escrow_tx_hash} ↗
+                    </a>
+                  ) : (
+                    <span className="mono muted">pending</span>
+                  )}
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <span className="muted" style={{ fontWeight: 600 }}>Morse Receipt Hash</span>
+                  {run.morse_entry ? (
+                    run.morse_url ? (
+                      <a
+                        href={run.morse_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="mono"
+                        style={{ color: "#18181b", textDecoration: "underline", wordBreak: "break-all" }}
+                      >
+                        {run.morse_entry} ↗
+                      </a>
+                    ) : (
+                      <span className="mono" style={{ color: "#18181b", wordBreak: "break-all" }}>
+                        {run.morse_entry}
+                      </span>
+                    )
+                  ) : (
+                    <span className="mono muted">pending</span>
+                  )}
+                </div>
+              </div>
 
               <details style={{ marginTop: "1rem" }}>
                 <summary
