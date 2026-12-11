@@ -9,7 +9,7 @@
 
 services:
   sealedrun-worker:
-    image: ghcr.io/samped/sealedrun-worker@sha256:a16ff3e3976814cc94a52a6538d15a2c0aec66ef44e725e16039b558925a2065
+    image: ghcr.io/samped/sealedrun-worker@sha256:9b5315b84df9b232e4481516e4e65093c0bf3fdef93a08b59aa32a642a138bc5
     ports:
       - "4100:4100"
     environment:
