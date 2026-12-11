@@ -125,7 +125,7 @@ export default function AppOverviewPage() {
     setTimeout(() => setCopied(null), 1400);
   }
 
-  const explorer = pay?.explorer || "https://explorer.testnet.arc.io";
+  const explorer = pay?.explorer || "https://testnet.arcscan.app";
 
   return (
     <div className="dash">

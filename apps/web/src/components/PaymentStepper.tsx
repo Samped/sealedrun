@@ -60,7 +60,7 @@ export function PaymentStepper({
     }
   }
 
-  const explorer = cfg?.explorer || "https://explorer.testnet.arc.io";
+  const explorer = cfg?.explorer || "https://testnet.arcscan.app";
 
   return (
     <div className="dash-panel">

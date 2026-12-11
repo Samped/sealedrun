@@ -18,7 +18,7 @@ export const ARC_TESTNET = {
   nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
   rpcUrls: { default: { http: ["https://rpc.testnet.arc.io"] } },
   blockExplorers: {
-    default: { name: "Arc Explorer", url: "https://explorer.testnet.arc.io" },
+    default: { name: "Arc Explorer", url: "https://testnet.arcscan.app" },
   },
 } as const;
 
@@ -81,7 +81,7 @@ export function runIdToBytes32(runId: string): Hex {
 }
 
 export function explorerTxUrl(txHash: string): string {
-  return `https://explorer.testnet.arc.io/tx/${txHash}`;
+  return `https://testnet.arcscan.app/tx/${txHash}`;
 }
 
 export async function readUsdcBalance(address: string): Promise<bigint> {

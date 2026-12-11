@@ -11,7 +11,7 @@ export const arcChain = {
   nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
   rpcUrls: { default: { http: [ARC_RPC] } },
   blockExplorers: {
-    default: { name: "Arc Explorer", url: "https://explorer.testnet.arc.io" },
+    default: { name: "Arc Explorer", url: "https://testnet.arcscan.app" },
   },
 } as const;
 
@@ -45,7 +45,7 @@ export async function ensureArcNetwork() {
           chainName: "Arc Testnet",
           nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
           rpcUrls: [ARC_RPC],
-          blockExplorerUrls: ["https://explorer.testnet.arc.io"],
+          blockExplorerUrls: ["https://testnet.arcscan.app"],
         },
       ],
     });
