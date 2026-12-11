@@ -71,45 +71,174 @@ export default function RunDetailPage() {
     URL.revokeObjectURL(url);
   }
 
-  function renderFormattedOutput(raw: string) {
-    return raw.split("\n").map((line, i) => {
-      const trimmed = line.trim();
-      if (!trimmed) return <div key={i} style={{ height: "0.55rem" }} />;
-      if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-        return (
-          <div
-            key={i}
-            className="mono"
-            style={{
-              fontSize: "0.74rem",
-              fontWeight: 600,
-              color: "#52525b",
-              background: "#f4f4f5",
-              padding: "0.3rem 0.6rem",
-              borderRadius: 6,
-              margin: "0.5rem 0 0.35rem",
-              display: "inline-block",
-            }}
-          >
-            {trimmed}
-          </div>
-        );
+  function parseReport(raw: string) {
+    const lines = raw.split("\n");
+    const metaBadges: string[] = [];
+    const bodyLines: string[] = [];
+    for (const line of lines) {
+      const t = line.trim();
+      if (t.startsWith("[") && t.endsWith("]") && t.length < 180) {
+        metaBadges.push(t.slice(1, -1));
+      } else {
+        bodyLines.push(line);
       }
-      const parts = line.split(/(\*\*[^*]+\*\*)/g);
-      return (
-        <div key={i} style={{ margin: "0.2rem 0", lineHeight: 1.65, color: "#18181b" }}>
-          {parts.map((part, j) =>
-            part.startsWith("**") && part.endsWith("**") ? (
-              <strong key={j} style={{ color: "#09090b" }}>
-                {part.slice(2, -2)}
-              </strong>
-            ) : (
-              <span key={j}>{part}</span>
-            ),
-          )}
+    }
+    return { metaBadges, body: bodyLines.join("\n").trim() };
+  }
+
+  function inlineBold(text: string) {
+    const parts = text.split(/(\*\*[^*]+\*\*)/g);
+    return parts.map((part, j) =>
+      part.startsWith("**") && part.endsWith("**") ? (
+        <strong key={j} style={{ color: "#09090b", fontWeight: 600 }}>
+          {part.slice(2, -2)}
+        </strong>
+      ) : (
+        <span key={j}>{part}</span>
+      ),
+    );
+  }
+
+  function renderFormattedOutput(raw: string) {
+    const { metaBadges, body } = parseReport(raw);
+    const lines = body.split("\n");
+    return (
+      <div>
+        {metaBadges.length > 0 ? (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", marginBottom: "1rem", paddingBottom: "0.75rem", borderBottom: "1px solid #f4f4f5" }}>
+            {metaBadges.map((badge, idx) => (
+              <span
+                key={idx}
+                className="mono"
+                style={{
+                  fontSize: "0.7rem",
+                  color: "#52525b",
+                  background: "#f4f4f5",
+                  padding: "0.2rem 0.55rem",
+                  borderRadius: 999,
+                }}
+              >
+                {badge}
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem" }}>
+          {lines.map((line, i) => {
+            const t = line.trim();
+            if (!t) return <div key={i} style={{ height: "0.45rem" }} />;
+            if (/^#{1,3}\s+/.test(t)) {
+              const level = (t.match(/^#+/)?.[0].length || 2);
+              const text = t.replace(/^#{1,3}\s+/, "");
+              return (
+                <h3
+                  key={i}
+                  style={{
+                    margin: "0.75rem 0 0.25rem",
+                    fontSize: level === 1 ? "1.12rem" : level === 2 ? "1rem" : "0.92rem",
+                    fontWeight: 700,
+                    color: "#09090b",
+                    letterSpacing: "-0.01em",
+                  }}
+                >
+                  {inlineBold(text)}
+                </h3>
+              );
+            }
+            if (/^[-*•]\s+/.test(t)) {
+              return (
+                <div key={i} style={{ display: "flex", gap: "0.55rem", paddingLeft: "0.35rem", lineHeight: 1.65, color: "#27272a" }}>
+                  <span style={{ color: "#71717a", fontWeight: 700 }}>•</span>
+                  <span>{inlineBold(t.replace(/^[-*•]\s+/, ""))}</span>
+                </div>
+              );
+            }
+            if (/^\d+\.\s+/.test(t)) {
+              const num = t.match(/^\d+\./)?.[0] || "";
+              return (
+                <div key={i} style={{ display: "flex", gap: "0.5rem", paddingLeft: "0.35rem", lineHeight: 1.65, color: "#27272a" }}>
+                  <span style={{ color: "#52525b", fontWeight: 600, minWidth: "1.3rem" }}>{num}</span>
+                  <span>{inlineBold(t.replace(/^\d+\.\s+/, ""))}</span>
+                </div>
+              );
+            }
+            return (
+              <p key={i} style={{ margin: "0.15rem 0", lineHeight: 1.7, color: "#27272a" }}>
+                {inlineBold(t)}
+              </p>
+            );
+          })}
         </div>
-      );
-    });
+      </div>
+    );
+  }
+
+  function downloadPdf() {
+    if (!run?.summary) return;
+    const { metaBadges, body } = parseReport(run.summary);
+    const escapeHtml = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const fmtInline = (s: string) =>
+      escapeHtml(s).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+
+    const htmlBody = body
+      .split("\n")
+      .map((line) => {
+        const t = line.trim();
+        if (!t) return "<div class='sp'></div>";
+        if (/^#{1,3}\s+/.test(t)) return `<h2>${fmtInline(t.replace(/^#{1,3}\s+/, ""))}</h2>`;
+        if (/^[-*•]\s+/.test(t)) return `<li>${fmtInline(t.replace(/^[-*•]\s+/, ""))}</li>`;
+        if (/^\d+\.\s+/.test(t)) return `<p class='num'>${fmtInline(t)}</p>`;
+        return `<p>${fmtInline(t)}</p>`;
+      })
+      .join("\n");
+
+    const win = window.open("", "_blank", "width=860,height=920");
+    if (!win) return;
+    win.document.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>SealedRun Report — ${escapeHtml(run.id)}</title>
+  <style>
+    @page { margin: 20mm 18mm; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #18181b; line-height: 1.65; font-size: 13px; margin: 0; padding: 28px; }
+    .hdr { border-bottom: 2px solid #09090b; padding-bottom: 14px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .brand { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { font-size: 11px; color: #52525b; margin-top: 2px; }
+    .meta { text-align: right; font-size: 11px; color: #52525b; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+    .badge { font-size: 10px; font-family: ui-monospace, monospace; background: #f4f4f5; color: #3f3f46; padding: 3px 8px; border-radius: 999px; border: 1px solid #e4e4e7; }
+    h2 { font-size: 15px; font-weight: 700; margin: 16px 0 6px; color: #09090b; border-bottom: 1px solid #f4f4f5; padding-bottom: 4px; }
+    p { margin: 5px 0; }
+    li { margin: 4px 0 4px 18px; }
+    .sp { height: 8px; }
+    .ftr { margin-top: 28px; padding-top: 12px; border-top: 1px solid #e4e4e7; font-size: 10px; color: #71717a; display: flex; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <div>
+      <div class="brand">SealedRun · Confidential TEE Report</div>
+      <div class="sub">${escapeHtml(run.agent_name)} (${escapeHtml(run.agent_template)})</div>
+    </div>
+    <div class="meta">
+      <div>Run ID: ${escapeHtml(run.id)}</div>
+      <div>Status: ${escapeHtml(run.status)} · ${escapeHtml(run.payment_status)}</div>
+      <div>${new Date().toLocaleString()}</div>
+    </div>
+  </div>
+  ${metaBadges.length ? `<div class="badges">${metaBadges.map((b) => `<span class="badge">${escapeHtml(b)}</span>`).join("")}</div>` : ""}
+  <div class="content">${htmlBody}</div>
+  <div class="ftr">
+    <span>Verified Hardware TEE Execution · sealedrun.site</span>
+    <span>Attestation: ${escapeHtml((run.attestation as { tee_type?: string } | null)?.tee_type || "pending")}</span>
+  </div>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
+</body>
+</html>`);
+    win.document.close();
   }
 
   return (
@@ -162,8 +291,11 @@ export default function RunDetailPage() {
                     >
                       {copiedOutput ? "Copied" : "Copy Output"}
                     </button>
-                    <button type="button" className="btn btn-dark btn-sm" onClick={downloadReport}>
-                      Download Report (.md)
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={downloadReport}>
+                      .md
+                    </button>
+                    <button type="button" className="btn btn-dark btn-sm" onClick={downloadPdf}>
+                      Download PDF
                     </button>
                   </>
                 ) : (
