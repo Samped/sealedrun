@@ -17,6 +17,7 @@ export default function RunDetailPage() {
   const id = String(params.id || "");
   const [run, setRun] = useState<Run | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [copiedOutput, setCopiedOutput] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -59,6 +60,58 @@ export default function RunDetailPage() {
     URL.revokeObjectURL(url);
   }
 
+  function downloadReport() {
+    if (!run?.summary) return;
+    const blob = new Blob([run.summary], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `sealedrun-${run.id}-report.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function renderFormattedOutput(raw: string) {
+    return raw.split("\n").map((line, i) => {
+      const trimmed = line.trim();
+      if (!trimmed) return <div key={i} style={{ height: "0.55rem" }} />;
+      if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+        return (
+          <div
+            key={i}
+            className="mono"
+            style={{
+              fontSize: "0.74rem",
+              fontWeight: 600,
+              color: "#52525b",
+              background: "#f4f4f5",
+              padding: "0.3rem 0.6rem",
+              borderRadius: 6,
+              margin: "0.5rem 0 0.35rem",
+              display: "inline-block",
+            }}
+          >
+            {trimmed}
+          </div>
+        );
+      }
+      const parts = line.split(/(\*\*[^*]+\*\*)/g);
+      return (
+        <div key={i} style={{ margin: "0.2rem 0", lineHeight: 1.65, color: "#18181b" }}>
+          {parts.map((part, j) =>
+            part.startsWith("**") && part.endsWith("**") ? (
+              <strong key={j} style={{ color: "#09090b" }}>
+                {part.slice(2, -2)}
+              </strong>
+            ) : (
+              <span key={j}>{part}</span>
+            ),
+          )}
+        </div>
+      );
+    });
+  }
+
   return (
     <div className="dash">
       <div className="dash-header">
@@ -94,29 +147,73 @@ export default function RunDetailPage() {
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
           <section className="dash-panel">
             <div className="dash-panel-head">
-              <h2>Task &amp; output</h2>
-              <span className="mono muted">{run.agent_template}</span>
+              <h2>Agent Output &amp; Analysis</h2>
+              <div style={{ display: "flex", gap: "0.45rem", alignItems: "center" }}>
+                {run.summary ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(run.summary || "");
+                        setCopiedOutput(true);
+                        setTimeout(() => setCopiedOutput(false), 1500);
+                      }}
+                    >
+                      {copiedOutput ? "Copied" : "Copy Output"}
+                    </button>
+                    <button type="button" className="btn btn-dark btn-sm" onClick={downloadReport}>
+                      Download Report (.md)
+                    </button>
+                  </>
+                ) : (
+                  <span className="mono muted">{run.agent_template}</span>
+                )}
+              </div>
             </div>
             <div className="dash-panel-body">
-              <p style={{ margin: "0 0 1rem", fontWeight: 500 }}>{run.task}</p>
               {run.summary ? (
                 <div
                   style={{
-                    borderTop: "1px solid var(--line-soft)",
-                    paddingTop: "0.85rem",
-                    marginTop: "0.85rem",
+                    background: "#ffffff",
+                    border: "1px solid #e4e4e7",
+                    borderRadius: 8,
+                    padding: "1.1rem 1.25rem",
+                    fontSize: "0.9rem",
                   }}
                 >
-                  <p className="dash-eyebrow" style={{ marginBottom: "0.35rem" }}>
-                    Execution summary
-                  </p>
-                  <p style={{ margin: 0, color: "#262626" }}>{run.summary}</p>
+                  {renderFormattedOutput(run.summary)}
                 </div>
               ) : (
                 <p className="muted" style={{ margin: 0 }}>
                   Output will appear once escrow is funded and execution completes.
                 </p>
               )}
+
+              <details style={{ marginTop: "1rem" }}>
+                <summary
+                  className="mono muted"
+                  style={{ cursor: "pointer", fontSize: "0.74rem", userSelect: "none" }}
+                >
+                  View Encrypted Input Envelope ({run.task.startsWith("sealed:v1:") ? "sealed:v1 · zero-trust ciphertext" : "task"})
+                </summary>
+                <pre
+                  className="mono"
+                  style={{
+                    margin: "0.5rem 0 0",
+                    padding: "0.75rem",
+                    background: "#f4f4f5",
+                    borderRadius: 6,
+                    fontSize: "0.7rem",
+                    whiteSpace: "pre-wrap",
+                    wordBreak: "break-all",
+                    maxHeight: 160,
+                    overflowY: "auto",
+                  }}
+                >
+                  {run.task}
+                </pre>
+              </details>
               <p className="mono muted" style={{ margin: "1rem 0 0", fontSize: "0.72rem", wordBreak: "break-all" }}>
                 compose_hash: {run.compose_hash}
               </p>
