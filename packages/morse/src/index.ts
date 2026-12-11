@@ -68,9 +68,27 @@ async function publishJsonEntry(
   const path = await import("node:path");
   const os = await import("node:os");
   const { spawn } = await import("node:child_process");
+  const { createRequire } = await import("node:module");
 
   const file = path.join(os.tmpdir(), `sealedrun-${safeName}-${Date.now()}.json`);
   await tmp.writeFile(file, JSON.stringify(payload, null, 2), "utf8");
+
+  let cmd = "morse";
+  let args = ["--json", "-q", "--yes", "entry", "add", safeName, "--file", file];
+  try {
+    const req = createRequire(import.meta.url);
+    const pkgPath = req.resolve("@arcadiasystems/morse-cli/package.json");
+    const pkg = JSON.parse(await tmp.readFile(pkgPath, "utf8")) as {
+      bin?: string | Record<string, string>;
+    };
+    const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.morse;
+    if (binRel) {
+      cmd = process.execPath;
+      args = [path.resolve(path.dirname(pkgPath), binRel), ...args];
+    }
+  } catch {
+    // fallback to global `morse` binary on PATH
+  }
 
   return new Promise((resolve) => {
     const env = {
@@ -80,11 +98,7 @@ async function publishJsonEntry(
       MORSE_COLLECTION: process.env.MORSE_COLLECTION || "runs",
       MORSE_PRIVATE_KEY: process.env.MORSE_PRIVATE_KEY,
     };
-    const child = spawn(
-      "morse",
-      ["--json", "-q", "--yes", "entry", "add", safeName, "--file", file],
-      { env, stdio: ["ignore", "pipe", "pipe"] },
-    );
+    const child = spawn(cmd, args, { env, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     let err = "";
     child.stdout.on("data", (d) => (out += d));
