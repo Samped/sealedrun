@@ -21,7 +21,10 @@ export type EnclaveFetchConfig = {
 const ACCEPTED =
   ".pdf,.doc,.docx,.txt,.csv,.md,.json,.png,.jpg,.jpeg,.webp,application/pdf,application/json,text/plain,text/csv,image/png,image/jpeg,image/webp";
 
-const MAX_BYTES = 3 * 1024 * 1024; // 3 MB per file
+// Vercel caps request bodies at ~4.5 MB; sealing adds base64 + RSA/AES overhead,
+// so keep the combined raw attachments well under that.
+const MAX_BYTES = 1.5 * 1024 * 1024; // 1.5 MB per file
+const MAX_TOTAL_BYTES = 1.8 * 1024 * 1024; // 1.8 MB across all files in one run
 const MAX_FILES = 3;
 
 async function sha256Hex(buf: ArrayBuffer): Promise<string> {
@@ -89,7 +92,12 @@ export function SealedFileDropzone({
         break;
       }
       if (f.size > MAX_BYTES) {
-        setFileErr(`"${f.name}" exceeds the 3 MB per-file enclave limit.`);
+        setFileErr(`"${f.name}" exceeds the 1.5 MB per-file limit.`);
+        continue;
+      }
+      const totalSoFar = next.reduce((sum, a) => sum + a.size, 0);
+      if (totalSoFar + f.size > MAX_TOTAL_BYTES) {
+        setFileErr("Attachments exceed the 1.8 MB combined limit for one run. Remove a file first.");
         continue;
       }
       const buf = await f.arrayBuffer();
@@ -181,7 +189,7 @@ export function SealedFileDropzone({
               Drop files here or click to attach dataset
             </div>
             <div style={{ fontSize: "0.74rem", color: "#71717a", marginTop: "0.15rem" }}>
-              PDF, Word (.docx), TXT, CSV, JSON, PNG / JPG · Up to {MAX_FILES} files · 3 MB each
+              PDF, Word (.docx), TXT, CSV, JSON, PNG / JPG · Up to {MAX_FILES} files · 1.5 MB each · 1.8 MB total
             </div>
           </div>
           <span className="btn btn-ghost btn-sm" style={{ pointerEvents: "none" }}>

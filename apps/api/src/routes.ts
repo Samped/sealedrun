@@ -440,7 +440,8 @@ router.post("/v1/runs", requireAuth, async (req, res) => {
     const body = z
       .object({
         agent_id: z.string(),
-        task: z.string().min(1).max(8000),
+        // Sealed envelopes carry base64 attachments; Vercel caps request bodies at ~4.5 MB.
+        task: z.string().min(1).max(4_000_000),
       })
       .parse(req.body);
 
