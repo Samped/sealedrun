@@ -299,140 +299,6 @@ export default function RunDetailPage() {
 
       <div className="dash-grid-2">
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
-          <section className="dash-panel" style={{ minWidth: 0, overflow: "hidden" }}>
-            <div className="dash-panel-head" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
-              <h2>Agent Output &amp; Analysis</h2>
-              <div style={{ display: "flex", gap: "0.45rem", alignItems: "center", flexWrap: "wrap" }}>
-                {run.summary ? (
-                  <>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => {
-                        void navigator.clipboard.writeText(run.summary || "");
-                        setCopiedOutput(true);
-                        setTimeout(() => setCopiedOutput(false), 1500);
-                      }}
-                    >
-                      {copiedOutput ? "Copied" : "Copy Output"}
-                    </button>
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={downloadReport}>
-                      .md
-                    </button>
-                    <button type="button" className="btn btn-dark btn-sm" onClick={downloadPdf}>
-                      Download PDF
-                    </button>
-                  </>
-                ) : (
-                  <span className="mono muted">{run.agent_template}</span>
-                )}
-              </div>
-            </div>
-            <div className="dash-panel-body">
-              {run.summary ? (
-                <div
-                  style={{
-                    background: "#ffffff",
-                    border: "1px solid #e4e4e7",
-                    borderRadius: 8,
-                    padding: "1.1rem 1.25rem",
-                    fontSize: "0.9rem",
-                    maxWidth: "100%",
-                    overflowWrap: "anywhere",
-                    wordBreak: "break-word",
-                  }}
-                >
-                  {renderFormattedOutput(run.summary)}
-                </div>
-              ) : (
-                <p className="muted" style={{ margin: 0 }}>
-                  Output will appear once escrow is funded and execution completes.
-                </p>
-              )}
-
-              <div
-                style={{
-                  marginTop: "1rem",
-                  padding: "0.75rem 0.9rem",
-                  borderRadius: 8,
-                  background: "#fafafa",
-                  border: "1px solid #e4e4e7",
-                  display: "grid",
-                  gap: "0.45rem",
-                  fontSize: "0.76rem",
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
-                  <span className="muted" style={{ fontWeight: 600 }}>Arc Transaction Hash</span>
-                  {run.settle_tx_hash || run.arc_tx_hash || run.escrow_tx_hash ? (
-                    <a
-                      href={`https://testnet.arcscan.app/tx/${run.settle_tx_hash || run.arc_tx_hash || run.escrow_tx_hash}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mono"
-                      style={{ color: "#18181b", textDecoration: "underline", wordBreak: "break-all" }}
-                    >
-                      {run.settle_tx_hash || run.arc_tx_hash || run.escrow_tx_hash} ↗
-                    </a>
-                  ) : (
-                    <span className="mono muted">pending</span>
-                  )}
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
-                  <span className="muted" style={{ fontWeight: 600 }}>Morse Receipt Hash</span>
-                  {run.morse_entry ? (
-                    run.morse_url ? (
-                      <a
-                        href={run.morse_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mono"
-                        style={{ color: "#18181b", textDecoration: "underline", wordBreak: "break-all" }}
-                      >
-                        {run.morse_entry} ↗
-                      </a>
-                    ) : (
-                      <span className="mono" style={{ color: "#18181b", wordBreak: "break-all" }}>
-                        {run.morse_entry}
-                      </span>
-                    )
-                  ) : (
-                    <span className="mono muted" title={morseMsg || undefined}>
-                      {morseMsg && morseMsg !== "Publishing Morse receipt…" ? `failed: ${morseMsg.slice(0, 120)}` : morseMsg || "pending"}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <details style={{ marginTop: "1rem" }}>
-                <summary
-                  className="mono muted"
-                  style={{ cursor: "pointer", fontSize: "0.74rem", userSelect: "none" }}
-                >
-                  View Encrypted Input Envelope ({run.task.startsWith("sealed:v1:") ? "sealed:v1 · zero-trust ciphertext" : "task"})
-                </summary>
-                <pre
-                  className="mono"
-                  style={{
-                    margin: "0.5rem 0 0",
-                    padding: "0.75rem",
-                    background: "#f4f4f5",
-                    borderRadius: 6,
-                    fontSize: "0.7rem",
-                    whiteSpace: "pre-wrap",
-                    wordBreak: "break-all",
-                    maxHeight: 160,
-                    overflowY: "auto",
-                  }}
-                >
-                  {run.task}
-                </pre>
-              </details>
-              <p className="mono muted" style={{ margin: "1rem 0 0", fontSize: "0.72rem", wordBreak: "break-all" }}>
-                compose_hash: {run.compose_hash}
-              </p>
-            </div>
-          </section>
 
           {run.action_log && run.action_log.length > 0 ? (
             <section className="dash-panel">
@@ -545,6 +411,142 @@ export default function RunDetailPage() {
             </div>
           </section>
         </div>
+      </div>
+      <div style={{ marginTop: "1.25rem", minWidth: 0 }}>
+      <section className="dash-panel" style={{ minWidth: 0, overflow: "hidden" }}>
+        <div className="dash-panel-head" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
+          <h2>Agent Output &amp; Analysis</h2>
+          <div style={{ display: "flex", gap: "0.45rem", alignItems: "center", flexWrap: "wrap" }}>
+            {run.summary ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(run.summary || "");
+                    setCopiedOutput(true);
+                    setTimeout(() => setCopiedOutput(false), 1500);
+                  }}
+                >
+                  {copiedOutput ? "Copied" : "Copy Output"}
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={downloadReport}>
+                  .md
+                </button>
+                <button type="button" className="btn btn-dark btn-sm" onClick={downloadPdf}>
+                  Download PDF
+                </button>
+              </>
+            ) : (
+              <span className="mono muted">{run.agent_template}</span>
+            )}
+          </div>
+        </div>
+        <div className="dash-panel-body">
+          {run.summary ? (
+            <div
+              style={{
+                background: "#ffffff",
+                border: "1px solid #e4e4e7",
+                borderRadius: 8,
+                padding: "1.1rem 1.25rem",
+                fontSize: "0.9rem",
+                maxWidth: "100%",
+                overflowWrap: "anywhere",
+                wordBreak: "break-word",
+              }}
+            >
+              {renderFormattedOutput(run.summary)}
+            </div>
+          ) : (
+            <p className="muted" style={{ margin: 0 }}>
+              Output will appear once escrow is funded and execution completes.
+            </p>
+          )}
+
+          <div
+            style={{
+              marginTop: "1rem",
+              padding: "0.75rem 0.9rem",
+              borderRadius: 8,
+              background: "#fafafa",
+              border: "1px solid #e4e4e7",
+              display: "grid",
+              gap: "0.45rem",
+              fontSize: "0.76rem",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
+              <span className="muted" style={{ fontWeight: 600 }}>Arc Transaction Hash</span>
+              {run.settle_tx_hash || run.arc_tx_hash || run.escrow_tx_hash ? (
+                <a
+                  href={`https://testnet.arcscan.app/tx/${run.settle_tx_hash || run.arc_tx_hash || run.escrow_tx_hash}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mono"
+                  style={{ color: "#18181b", textDecoration: "underline", wordBreak: "break-all" }}
+                >
+                  {run.settle_tx_hash || run.arc_tx_hash || run.escrow_tx_hash} ↗
+                </a>
+              ) : (
+                <span className="mono muted">pending</span>
+              )}
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
+              <span className="muted" style={{ fontWeight: 600 }}>Morse Receipt Hash</span>
+              {run.morse_entry ? (
+                run.morse_url ? (
+                  <a
+                    href={run.morse_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mono"
+                    style={{ color: "#18181b", textDecoration: "underline", wordBreak: "break-all" }}
+                  >
+                    {run.morse_entry} ↗
+                  </a>
+                ) : (
+                  <span className="mono" style={{ color: "#18181b", wordBreak: "break-all" }}>
+                    {run.morse_entry}
+                  </span>
+                )
+              ) : (
+                <span className="mono muted" title={morseMsg || undefined}>
+                  {morseMsg && morseMsg !== "Publishing Morse receipt…" ? `failed: ${morseMsg.slice(0, 120)}` : morseMsg || "pending"}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <details style={{ marginTop: "1rem" }}>
+            <summary
+              className="mono muted"
+              style={{ cursor: "pointer", fontSize: "0.74rem", userSelect: "none" }}
+            >
+              View Encrypted Input Envelope ({run.task.startsWith("sealed:v1:") ? "sealed:v1 · zero-trust ciphertext" : "task"})
+            </summary>
+            <pre
+              className="mono"
+              style={{
+                margin: "0.5rem 0 0",
+                padding: "0.75rem",
+                background: "#f4f4f5",
+                borderRadius: 6,
+                fontSize: "0.7rem",
+                whiteSpace: "pre-wrap",
+                wordBreak: "break-all",
+                maxHeight: 160,
+                overflowY: "auto",
+              }}
+            >
+              {run.task}
+            </pre>
+          </details>
+          <p className="mono muted" style={{ margin: "1rem 0 0", fontSize: "0.72rem", wordBreak: "break-all" }}>
+            compose_hash: {run.compose_hash}
+          </p>
+        </div>
+      </section>
       </div>
     </div>
   );
