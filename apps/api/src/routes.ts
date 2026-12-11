@@ -2,7 +2,7 @@ import { Router } from "express";
 import type { Request } from "express";
 import { z } from "zod";
 import { paymentConfigPublic, readUsdcBalance, runIdToBytes32 } from "@sealedrun/arc";
-import { publishRunReceipt } from "@sealedrun/morse";
+import { publishEncryptedReport, publishRunReceipt } from "@sealedrun/morse";
 import { prisma } from "./db.js";
 import {
   requireAuth,
@@ -87,6 +87,8 @@ function serializeRun(run: {
   summary: string | null;
   morseUrl: string | null;
   morseEntry: string | null;
+  reportMorseUrl?: string | null;
+  reportMorseEntry?: string | null;
   arcTxHash: string | null;
   escrowTxHash: string | null;
   settleTxHash: string | null;
@@ -111,6 +113,8 @@ function serializeRun(run: {
     on_chain_run_id: runIdToBytes32(run.id),
     morse_url: run.morseUrl,
     morse_entry: run.morseEntry,
+    report_morse_url: run.reportMorseUrl ?? null,
+    report_morse_entry: run.reportMorseEntry ?? null,
     arc_tx_hash: run.arcTxHash,
     escrow_tx_hash: run.escrowTxHash,
     settle_tx_hash: run.settleTxHash,
@@ -632,6 +636,49 @@ router.post("/v1/runs/:id/publish-morse", requireAuth, async (req, res) => {
     res.json({ ok: true, morse_entry: morse.entry_name, morse_url: morse.view_url ?? null });
   } catch (e) {
     res.status(500).json({ ok: false, error: e instanceof Error ? e.message : "Morse publish failed" });
+  }
+});
+
+/**
+ * Publish the user's ENCRYPTED agent report to Walrus through Morse.
+ * The browser encrypts the report (AES-256-GCM, user-held key) and sends only the
+ * sealedrun-report:v1 envelope. The server never sees the report key.
+ */
+router.post("/v1/runs/:id/publish-report", requireAuth, async (req, res) => {
+  const user = (req as typeof req & { user: { id: string } }).user;
+  try {
+    const body = z.object({ ciphertext: z.string().min(40).max(2_000_000) }).safeParse(req.body);
+    if (!body.success || !body.data.ciphertext.startsWith("sealedrun-report:v1:")) {
+      res.status(400).json({ error: "ciphertext must be a sealedrun-report:v1 envelope" });
+      return;
+    }
+    const run = await prisma.run.findFirst({
+      where: { id: paramId(req), agent: { userId: user.id } },
+    });
+    if (!run) {
+      res.status(404).json({ error: "Run not found" });
+      return;
+    }
+    if (run.reportMorseEntry) {
+      res.json({ ok: true, already_published: true, report_morse_entry: run.reportMorseEntry, report_morse_url: run.reportMorseUrl });
+      return;
+    }
+    if (run.status !== "attested_ok") {
+      res.status(409).json({ error: "Run is not attested yet" });
+      return;
+    }
+    const pub = await publishEncryptedReport({ run_id: run.id, ciphertext: body.data.ciphertext });
+    if (!pub.ok) {
+      res.status(502).json({ ok: false, error: "reason" in pub ? pub.reason : pub.error });
+      return;
+    }
+    await prisma.run.update({
+      where: { id: run.id },
+      data: { reportMorseEntry: pub.entry_name, reportMorseUrl: pub.view_url ?? null },
+    });
+    res.json({ ok: true, report_morse_entry: pub.entry_name, report_morse_url: pub.view_url ?? null });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e instanceof Error ? e.message : "Report publish failed" });
   }
 });
 

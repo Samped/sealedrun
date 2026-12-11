@@ -256,3 +256,23 @@ export async function publishRoomReceipt(input: {
   };
   return publishJsonEntry(`room-${input.room_id}`, payload);
 }
+
+/**
+ * Publish an ENCRYPTED agent report to Walrus through Morse.
+ * `ciphertext` is a `sealedrun-report:v1:` envelope produced in the user's browser
+ * (AES-256-GCM with a user-held key). Walrus only ever stores this ciphertext.
+ */
+export async function publishEncryptedReport(input: {
+  run_id: string;
+  ciphertext: string;
+}): Promise<MorsePublishResult> {
+  const payload = {
+    schema: "sealedrun-report-enc:v1",
+    kind: "encrypted_report",
+    run_id: input.run_id,
+    cipher: "AES-256-GCM",
+    ciphertext: input.ciphertext,
+    published_at: new Date().toISOString(),
+  };
+  return publishJsonEntry(`report-${input.run_id}`, payload);
+}

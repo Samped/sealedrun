@@ -5,6 +5,13 @@ import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PaymentStepper } from "../../../../components/PaymentStepper";
 import { api, type Run } from "../../../../lib/api";
+import {
+  decryptReport,
+  encryptReport,
+  getOrCreateReportKey,
+  hasReportKey,
+  importReportKey,
+} from "../../../../lib/reportCrypto";
 
 function statusClass(status: string) {
   if (status === "attested_ok" || status === "settled") return "status-badge status-badge--ok";
@@ -20,6 +27,100 @@ export default function RunDetailPage() {
   const [copiedOutput, setCopiedOutput] = useState(false);
   const [morseMsg, setMorseMsg] = useState<string | null>(null);
   const morseRequested = useRef(false);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportMsg, setReportMsg] = useState<string | null>(null);
+  const [decryptedReport, setDecryptedReport] = useState<string | null>(null);
+  const [keyReady, setKeyReady] = useState(false);
+  useEffect(() => {
+    setKeyReady(hasReportKey());
+  }, []);
+
+  function buildReportPlaintext(r: Run): string {
+    return JSON.stringify(
+      {
+        schema: "sealedrun-report:v1",
+        run_id: r.id,
+        agent: r.agent_name,
+        template: r.agent_template,
+        status: r.status,
+        payment_status: r.payment_status,
+        price_usdc: r.price_usdc_display,
+        summary: r.summary,
+        arc_settle_tx: r.settle_tx_hash,
+        arc_escrow_tx: r.escrow_tx_hash,
+        compose_hash: r.compose_hash,
+        attestation: r.attestation,
+        action_log: r.action_log,
+        generated_at: new Date().toISOString(),
+      },
+      null,
+      2,
+    );
+  }
+
+  async function publishEncryptedToWalrus() {
+    if (!run) return;
+    setReportBusy(true);
+    setReportMsg("Encrypting report in your browser…");
+    try {
+      const key = getOrCreateReportKey();
+      setKeyReady(true);
+      const envelope = await encryptReport(buildReportPlaintext(run), key);
+      setReportMsg("Publishing ciphertext to Walrus through Morse…");
+      await api(`/v1/runs/${run.id}/publish-report`, {
+        method: "POST",
+        body: JSON.stringify({ ciphertext: envelope }),
+      });
+      await load();
+      setReportMsg("Encrypted report published to Walrus.");
+    } catch (e) {
+      setReportMsg(e instanceof Error ? e.message : "Encrypted publish failed");
+    } finally {
+      setReportBusy(false);
+    }
+  }
+
+  async function decryptFromWalrus() {
+    if (!run?.report_morse_url) return;
+    setReportBusy(true);
+    setReportMsg("Fetching ciphertext from Walrus…");
+    try {
+      const blobRes = await fetch(run.report_morse_url);
+      if (!blobRes.ok) throw new Error(`Walrus fetch failed (HTTP ${blobRes.status})`);
+      const entry = (await blobRes.json()) as { ciphertext?: string };
+      if (!entry.ciphertext) throw new Error("Blob is not an encrypted report");
+      const plaintext = await decryptReport(entry.ciphertext, getOrCreateReportKey());
+      setDecryptedReport(plaintext);
+      setReportMsg("Decrypted locally with your report key.");
+    } catch (e) {
+      setReportMsg(e instanceof Error ? e.message : "Decrypt failed");
+    } finally {
+      setReportBusy(false);
+    }
+  }
+
+  function downloadReportKey() {
+    const key = getOrCreateReportKey();
+    const blob = new Blob([key], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sealedrun-report-key.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function restoreReportKey() {
+    const input = window.prompt("Paste your sealedrun report key backup (base64):");
+    if (!input) return;
+    try {
+      importReportKey(input);
+      setKeyReady(true);
+      setReportMsg("Report key restored in this browser.");
+    } catch (e) {
+      setReportMsg(e instanceof Error ? e.message : "Invalid key");
+    }
+  }
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -433,6 +534,65 @@ export default function RunDetailPage() {
         </div>
       </section>
       </div>
+
+      <section className="dash-panel" style={{ marginBottom: "1.25rem" }}>
+        <div className="dash-panel-head" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
+          <h2>Encrypted Report on Walrus (Morse)</h2>
+          <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+            {run.report_morse_url ? (
+              <a href={run.report_morse_url} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
+                View ciphertext ↗
+              </a>
+            ) : null}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={downloadReportKey} disabled={!keyReady}>
+              Download report key
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={restoreReportKey}>
+              Restore key
+            </button>
+            {run.status === "attested_ok" && !run.report_morse_url ? (
+              <button type="button" className="btn btn-dark btn-sm" onClick={publishEncryptedToWalrus} disabled={reportBusy}>
+                Encrypt & publish to Walrus
+              </button>
+            ) : null}
+            {run.report_morse_url ? (
+              <button type="button" className="btn btn-dark btn-sm" onClick={decryptFromWalrus} disabled={reportBusy}>
+                Decrypt from Walrus
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <div className="dash-panel-body" style={{ display: "grid", gap: "0.6rem" }}>
+          <p className="muted" style={{ margin: 0, fontSize: "0.8rem" }}>
+            The report is encrypted in your browser with AES-256-GCM before upload. Walrus stores only ciphertext.
+            The key stays in this browser. Download a backup, or you will lose access to the encrypted report.
+          </p>
+          {reportMsg ? <div className="mono" style={{ fontSize: "0.78rem" }}>{reportMsg}</div> : null}
+          {run.report_morse_entry ? (
+            <div className="mono muted" style={{ fontSize: "0.74rem", wordBreak: "break-all" }}>
+              Walrus entry: {run.report_morse_entry}
+            </div>
+          ) : null}
+          {decryptedReport ? (
+            <pre
+              className="mono"
+              style={{
+                margin: 0,
+                padding: "0.75rem",
+                background: "#f4f4f5",
+                borderRadius: 6,
+                fontSize: "0.75rem",
+                whiteSpace: "pre-wrap",
+                wordBreak: "break-word",
+                maxHeight: 360,
+                overflowY: "auto",
+              }}
+            >
+              {decryptedReport}
+            </pre>
+          ) : null}
+        </div>
+      </section>
 
       <div className="dash-grid-2">
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>

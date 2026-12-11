@@ -1,4 +1,5 @@
 import { confirmFund, refundRun, settleRun } from "@sealedrun/arc";
+import { publishRunReceipt } from "@sealedrun/morse";
 import { circleAutonomousFundRun } from "./agentWallet.js";
 import type { AttestationBundle } from "@sealedrun/attest";
 import { prisma } from "./db.js";
@@ -102,10 +103,36 @@ async function settleAndUpdateMorse(
     },
   });
 
-  // Morse receipt is published by POST /v1/runs/:id/publish-morse in its own invocation
-  // (Walrus/Sui latency must not block the TEE request). `attestation`/`toolCount` kept for callers.
-  void attestation;
-  void toolCount;
+  // Auto-publish the Morse receipt right after Arc settlement, capped so the serverless
+  // invocation stays inside its budget. If the cap hits, the run page publishes it instead
+  // (POST /v1/runs/:id/publish-morse), so a slow Walrus upload never loses the receipt.
+  const morse = await withTimeout(
+    publishRunReceipt(attestation, {
+      status_line: `attested_ok (${toolCount} tools, arc_settled)`,
+      arc_tx_hash: settle.tx_hash,
+    }),
+    35_000,
+  );
+  if (morse && morse.ok) {
+    await prisma.run.update({
+      where: { id: runId },
+      data: { morseUrl: morse.view_url ?? undefined, morseEntry: morse.entry_name },
+    });
+  } else {
+    console.warn("[sealedrun] auto morse receipt deferred to run page", morse && "error" in morse ? morse.error : "timeout");
+  }
+}
+
+async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  try {
+    return await Promise.race([p, timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export async function autonomousFundRun(runId: string, userId: string) {

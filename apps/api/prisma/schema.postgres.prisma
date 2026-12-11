@@ -79,6 +79,8 @@ model Run {
   teeType         String?
   morseUrl        String?
   morseEntry      String?
+  reportMorseUrl   String?
+  reportMorseEntry String?
   arcTxHash       String?
   nonce           String?
   createdAt       DateTime     @default(now())

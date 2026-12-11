@@ -87,6 +87,8 @@ export type Run = {
   on_chain_run_id: string;
   morse_url: string | null;
   morse_entry: string | null;
+  report_morse_url?: string | null;
+  report_morse_entry?: string | null;
   arc_tx_hash: string | null;
   escrow_tx_hash: string | null;
   settle_tx_hash: string | null;
