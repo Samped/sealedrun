@@ -51,6 +51,28 @@ export function morseConfigured(): boolean {
   );
 }
 
+type PathModule = typeof import("node:path");
+
+/** Locate the bundled morse CLI (morse-runtime/morse-cli.mjs) in the deployed function or local checkout. */
+async function resolveBundledMorseCli(path: PathModule): Promise<string | null> {
+  const fs = await import("node:fs");
+  const url = await import("node:url");
+  const here = path.dirname(url.fileURLToPath(import.meta.url));
+  const candidates = [
+    process.env.MORSE_CLI_PATH?.trim(),
+    path.join(process.cwd(), "morse-runtime", "morse-cli.mjs"),
+    path.join(process.cwd(), "apps", "api", "morse-runtime", "morse-cli.mjs"),
+    path.resolve(here, "..", "..", "..", "apps", "api", "morse-runtime", "morse-cli.mjs"),
+    path.resolve(here, "..", "..", "morse-runtime", "morse-cli.mjs"),
+    path.resolve(here, "..", "morse-runtime", "morse-cli.mjs"),
+    "/var/task/morse-runtime/morse-cli.mjs",
+  ].filter((p): p is string => Boolean(p));
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
 async function publishJsonEntry(
   entryName: string,
   payload: object,
@@ -94,19 +116,28 @@ async function publishJsonEntry(
     "--epochs",
     "1",
   ];
-  try {
-    const req = createRequire(import.meta.url);
-    const pkgPath = req.resolve("@arcadiasystems/morse-cli/package.json");
-    const pkg = JSON.parse(await tmp.readFile(pkgPath, "utf8")) as {
-      bin?: string | Record<string, string>;
-    };
-    const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.morse;
-    if (binRel) {
-      cmd = process.execPath;
-      args = [path.resolve(path.dirname(pkgPath), binRel), ...args];
+  // Prefer the single-file bundle produced at build time (apps/api/scripts/bundle-morse.mjs),
+  // which ships inside the serverless function. Falls back to the installed package bin.
+  const bundled = await resolveBundledMorseCli(path);
+  if (bundled) {
+    cmd = process.execPath;
+    args = [bundled, ...args];
+  } else {
+    try {
+      const { createRequire } = await import("node:module");
+      const req = createRequire(import.meta.url);
+      const pkgPath = req.resolve("@arcadiasystems/morse-cli/package.json");
+      const pkg = JSON.parse(await tmp.readFile(pkgPath, "utf8")) as {
+        bin?: string | Record<string, string>;
+      };
+      const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.morse;
+      if (binRel) {
+        cmd = process.execPath;
+        args = [path.resolve(path.dirname(pkgPath), binRel), ...args];
+      }
+    } catch {
+      // fallback to global `morse` binary on PATH (local dev only)
     }
-  } catch {
-    // fallback to global `morse` binary on PATH
   }
 
   return new Promise((resolve) => {
@@ -116,6 +147,10 @@ async function publishJsonEntry(
       MORSE_PUBLICATION: process.env.MORSE_PUBLICATION,
       MORSE_COLLECTION: process.env.MORSE_COLLECTION || "runs",
       MORSE_PRIVATE_KEY: process.env.MORSE_PRIVATE_KEY,
+      // Serverless filesystems are read-only except /tmp; keep CLI config writes there.
+      ...(process.env.VERCEL
+        ? { HOME: "/tmp", XDG_CONFIG_HOME: "/tmp/.config", XDG_DATA_HOME: "/tmp/.local/share", XDG_STATE_HOME: "/tmp/.local/state" }
+        : {}),
     };
     const child = spawn(cmd, args, { env, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";

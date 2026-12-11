@@ -12,3 +12,4 @@ contracts/out
 contracts/cache
 contracts/broadcast
 tsconfig.tsbuildinfo
+apps/api/morse-runtime/
