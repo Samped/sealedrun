@@ -495,6 +495,33 @@ function RoomsInner() {
     );
   }
 
+  /** Loads a dataset file into the sealed seller payload (JSON / CSV / TXT / PDF / DOCX / PNG). */
+  async function loadVaultFile(f: File) {
+    const lower = f.name.toLowerCase();
+    if (lower.endsWith(".json")) {
+      setVaultJson(await f.text());
+    } else if (lower.endsWith(".txt") || lower.endsWith(".csv") || lower.endsWith(".md")) {
+      const text = await f.text();
+      setVaultJson(JSON.stringify({ fileName: f.name, mimeType: f.type || "text/plain", content: text }, null, 2));
+    } else {
+      const buf = await f.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      setVaultJson(
+        JSON.stringify({
+          fileName: f.name,
+          mimeType: f.type || "application/octet-stream",
+          encoding: "base64",
+          content: btoa(bin),
+        }),
+      );
+    }
+    setMsg(`Loaded ${f.name} · it will be sealed to the TEE when you submit the seller entry.`);
+  }
+
   async function submitDataVaultEntry(room: Room) {
     if (vaultRole === "seller") {
       let parsed: Record<string, unknown>;
@@ -880,6 +907,33 @@ function RoomsInner() {
                   value={conditions}
                   onChange={(e) => setConditions(e.target.value)}
                 />
+                <div className="field">
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.5rem",
+                      fontSize: "0.78rem",
+                      color: "#3f3f46",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span className="btn btn-ghost btn-sm">Attach Dataset File (JSON / CSV / TXT / PDF / DOCX / PNG)</span>
+                    <input
+                      type="file"
+                      accept=".json,.csv,.txt,.md,.pdf,.doc,.docx,.png,.jpg,.jpeg,.webp"
+                      style={{ display: "none" }}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (f) await loadVaultFile(f);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                  <span style={{ display: "block", fontSize: "0.72rem", color: "#71717a", marginTop: "0.3rem" }}>
+                    The file is sealed to the Phala TEE when the seller submits. It is never uploaded in plaintext.
+                  </span>
+                </div>
               </>
             ) : null}
 
@@ -1765,22 +1819,7 @@ function RoomsInner() {
                                 style={{ display: "none" }}
                                 onChange={async (e) => {
                                   const f = e.target.files?.[0];
-                                  if (!f) return;
-                                  const lower = f.name.toLowerCase();
-                                  if (lower.endsWith(".json")) {
-                                    setVaultJson(await f.text());
-                                  } else if (lower.endsWith(".txt") || lower.endsWith(".csv") || lower.endsWith(".md")) {
-                                    const text = await f.text();
-                                    setVaultJson(JSON.stringify({ fileName: f.name, mimeType: f.type || "text/plain", content: text }, null, 2));
-                                  } else {
-                                    const buf = await f.arrayBuffer();
-                                    const bytes = new Uint8Array(buf);
-                                    let bin = "";
-                                    for (let i = 0; i < bytes.length; i += 0x8000) {
-                                      bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-                                    }
-                                    setVaultJson(JSON.stringify({ fileName: f.name, mimeType: f.type || "application/octet-stream", encoding: "base64", content: btoa(bin) }));
-                                  }
+                                  if (f) await loadVaultFile(f);
                                   e.target.value = "";
                                 }}
                               />
