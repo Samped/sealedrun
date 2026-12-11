@@ -641,9 +641,40 @@ export default function DocsPage() {
                 <ol style={{ margin: 0, paddingLeft: "1.25rem", color: "#3f3f46", fontSize: "0.9rem", display: "grid", gap: "0.6rem" }}>
                   <li>Recompute <code>sha256(nonce | root | compose_hash)</code> and confirm it equals <code>attestation.report_data</code>.</li>
                   <li>Extract <code>compose-hash</code> from the dstack CBOR event log and match it against the on-chain <code>AgentRegistry</code>.</li>
-                  <li>Audit <code>escrow_tx_hash</code> and <code>settle_tx_hash</code> on <code>explorer.testnet.arc.io</code>.</li>
+                  <li>Audit <code>escrow_tx_hash</code> and <code>settle_tx_hash</code> on <code>testnet.arcscan.app</code>.</li>
                   <li>Inspect the immutable Morse receipt on Sui Testnet (zero plaintext leaked).</li>
                 </ol>
+                <div
+                  style={{
+                    border: "1px solid #e4e4e7",
+                    borderRadius: 10,
+                    padding: "1rem 1.1rem",
+                    background: "#fafafa",
+                    display: "grid",
+                    gap: "0.5rem",
+                    fontSize: "0.88rem",
+                    color: "#3f3f46",
+                  }}
+                >
+                  <strong style={{ color: "#09090b" }}>Getting Testnet WAL for Morse receipts</strong>
+                  <p style={{ margin: 0 }}>
+                    Morse stores receipts on Walrus, which needs Testnet WAL in the publisher wallet. Each receipt costs about 0.001 WAL.
+                  </p>
+                  <ul style={{ margin: 0, paddingLeft: "1.1rem", display: "grid", gap: "0.35rem" }}>
+                    <li>
+                      Walrus docs (official WAL source):{" "}
+                      <a href="https://docs.wal.app" target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>
+                        docs.wal.app ↗
+                      </a>
+                    </li>
+                    <li>
+                      Testnet SUI for gas:{" "}
+                      <a href="https://faucet.sui.io" target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>
+                        faucet.sui.io ↗
+                      </a>
+                    </li>
+                  </ul>
+                </div>
                 <div>
                   <Link href="/verify" className="btn btn-dark btn-sm">
                     Open Interactive Verify Tool →
