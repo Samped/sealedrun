@@ -9,6 +9,7 @@
  */
 import express from "express";
 import http from "node:http";
+import { inflateRawSync } from "node:zlib";
 import {
   createDecipheriv,
   createHash,
@@ -20,7 +21,7 @@ import {
 } from "node:crypto";
 
 const app = express();
-app.use(express.json({ limit: "4mb" }));
+app.use(express.json({ limit: "12mb" }));
 
 const TEE_MODE = (process.env.TEE_MODE || "phala_sim") as "phala" | "phala_sim" | "mock";
 // dstack guest agent socket inside the CVM (mounted into the container from the host).
@@ -259,6 +260,152 @@ function tryParseJson(raw: string): Record<string, unknown> | null {
   return null;
 }
 
+type EnclaveAttachment = {
+  name: string;
+  mimeType: string;
+  size: number;
+  sha256?: string;
+  encoding: "utf8" | "base64";
+  content: string;
+};
+
+type EnclaveFetchSpec = {
+  url: string;
+  method?: "GET" | "POST";
+  bearerToken?: string;
+  headers?: Record<string, string>;
+};
+
+/** Extract readable text from a .docx (ZIP) buffer in RAM without external deps. */
+function extractDocxText(buf: Buffer): string {
+  // Scan ZIP local file headers (PK\x03\x04) for word/document.xml
+  let offset = 0;
+  while (offset + 30 < buf.length) {
+    if (buf.readUInt32LE(offset) !== 0x04034b50) break;
+    const compression = buf.readUInt16LE(offset + 8);
+    const compSize = buf.readUInt32LE(offset + 18);
+    const nameLen = buf.readUInt16LE(offset + 26);
+    const extraLen = buf.readUInt16LE(offset + 28);
+    const name = buf.subarray(offset + 30, offset + 30 + nameLen).toString("utf8");
+    const dataStart = offset + 30 + nameLen + extraLen;
+    if (name === "word/document.xml" && compSize > 0 && dataStart + compSize <= buf.length) {
+      const slice = buf.subarray(dataStart, dataStart + compSize);
+      const xml = (compression === 8 ? inflateRawSync(slice) : slice).toString("utf8");
+      return xml
+        .replace(/<w:p[^>]*>/g, "\n")
+        .replace(/<[^>]+>/g, "")
+        .replace(/&amp;/g, "&")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/\s+\n/g, "\n")
+        .trim();
+    }
+    offset = dataStart + compSize;
+  }
+  return "";
+}
+
+/** Extract readable ASCII/UTF-8 text snippets from a PDF buffer in enclave RAM. */
+function extractPdfText(buf: Buffer): string {
+  const latin = buf.toString("latin1");
+  const chunks: string[] = [];
+  const parenRe = /\(([^()\\]{3,300})\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = parenRe.exec(latin)) !== null && chunks.length < 400) {
+    const clean = m[1].replace(/[^\x20-\x7E\n\t]/g, " ").trim();
+    if (clean.length >= 3) chunks.push(clean);
+  }
+  return chunks.join(" ").replace(/\s+/g, " ").trim();
+}
+
+/** Parse sealed attachments inside Intel TDX RAM. */
+function processEnclaveAttachments(raw: unknown): {
+  contextText: string;
+  images: { name: string; mimeType: string; base64: string }[];
+  summaries: string[];
+} {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return { contextText: "", images: [], summaries: [] };
+  }
+  const textParts: string[] = [];
+  const images: { name: string; mimeType: string; base64: string }[] = [];
+  const summaries: string[] = [];
+
+  for (const item of raw.slice(0, 3)) {
+    const att = item as Partial<EnclaveAttachment>;
+    if (!att || typeof att.name !== "string" || typeof att.content !== "string") continue;
+    const lower = att.name.toLowerCase();
+    const mime = att.mimeType || "application/octet-stream";
+    const buf =
+      att.encoding === "base64"
+        ? Buffer.from(att.content, "base64")
+        : Buffer.from(att.content, "utf8");
+    const verifiedHash = createHash("sha256").update(buf).digest("hex");
+
+    if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp") || mime.startsWith("image/")) {
+      images.push({ name: att.name, mimeType: mime, base64: buf.toString("base64") });
+      summaries.push(`${att.name} (${mime}, ${(buf.length / 1024).toFixed(1)}KB, sha256:${verifiedHash.slice(0, 10)}…)`);
+      textParts.push(`[Sealed Image: ${att.name} · ${mime} · ${buf.length} bytes · sha256:${verifiedHash}]`);
+    } else if (lower.endsWith(".docx")) {
+      let extracted = "";
+      try {
+        extracted = extractDocxText(buf);
+      } catch {
+        extracted = "";
+      }
+      summaries.push(`${att.name} (DOCX, ${extracted.length} chars, sha256:${verifiedHash.slice(0, 10)}…)`);
+      textParts.push(`--- SEALED WORD DOC: ${att.name} ---\n${extracted.slice(0, 8000) || "(binary DOCX attached)"}`);
+    } else if (lower.endsWith(".pdf") || mime === "application/pdf") {
+      const extracted = extractPdfText(buf);
+      summaries.push(`${att.name} (PDF, ${extracted.length} chars extracted, sha256:${verifiedHash.slice(0, 10)}…)`);
+      textParts.push(`--- SEALED PDF: ${att.name} ---\n${extracted.slice(0, 8000) || "(PDF binary attached — sha256 verified)"}`);
+    } else {
+      const text = buf.toString("utf8");
+      summaries.push(`${att.name} (${mime}, ${text.length} chars, sha256:${verifiedHash.slice(0, 10)}…)`);
+      textParts.push(`--- SEALED FILE: ${att.name} ---\n${text.slice(0, 10000)}`);
+    }
+  }
+
+  return { contextText: textParts.join("\n\n"), images, summaries };
+}
+
+/** Direct Enclave API Fetch (SSRF-protected HTTPS fetch inside Intel TDX RAM). */
+async function runEnclaveDirectFetch(
+  spec: EnclaveFetchSpec,
+): Promise<{ status: number; latencyMs: number; host: string; bodyText: string; sha256: string }> {
+  const parsed = new URL(spec.url);
+  if (parsed.protocol !== "https:") {
+    throw new Error("Direct Enclave API Fetch requires an HTTPS URL");
+  }
+  if (isPrivateOrLoopbackHost(parsed.hostname)) {
+    throw new Error(`SSRF firewall blocked private host: ${parsed.hostname}`);
+  }
+  const headers: Record<string, string> = {
+    Accept: "application/json, text/plain, */*",
+    ...(spec.headers || {}),
+  };
+  if (spec.bearerToken && !headers["Authorization"] && !headers["authorization"]) {
+    headers["Authorization"] = spec.bearerToken.startsWith("Bearer ")
+      ? spec.bearerToken
+      : `Bearer ${spec.bearerToken}`;
+  }
+  const t0 = Date.now();
+  const r = await fetch(spec.url, {
+    method: spec.method || "GET",
+    headers,
+    signal: AbortSignal.timeout(15_000),
+  });
+  const latencyMs = Date.now() - t0;
+  const bodyText = await r.text();
+  return {
+    status: r.status,
+    latencyMs,
+    host: parsed.hostname,
+    bodyText,
+    sha256: hashPayload(bodyText),
+  };
+}
+
 app.post("/run", async (req, res) => {
   try {
     const input = req.body as {
@@ -289,6 +436,39 @@ app.post("/run", async (req, res) => {
     const log: ActionLogEntry[] = [];
     let seq = 0;
     const sections: string[] = [];
+
+    // Universal Enclave Pre-Processor: Sealed File Attachments (PDF, DOCX, TXT, CSV, JSON, PNG)
+    const parsedAttachments = processEnclaveAttachments(taskJson?.attachments);
+    if (parsedAttachments.summaries.length > 0) {
+      log.push({
+        seq: ++seq,
+        tool: "enclave.files.unseal",
+        input_hash: hashPayload(JSON.stringify(parsedAttachments.summaries)),
+        output_hash: hashPayload(parsedAttachments.contextText || "images"),
+        at: new Date().toISOString(),
+      });
+      sections.push(`[Sealed Files Unsealed in TEE]\n${parsedAttachments.summaries.map((s) => `• ${s}`).join("\n")}`);
+    }
+
+    // Universal Enclave Pre-Processor: Direct Enclave API Fetch (SSRF-protected)
+    let directFetchContext = "";
+    const enclaveFetchSpec = taskJson?.enclaveFetch as EnclaveFetchSpec | undefined;
+    if (enclaveFetchSpec?.url) {
+      const fetched = await runEnclaveDirectFetch(enclaveFetchSpec);
+      directFetchContext = `--- DIRECT ENCLAVE API FETCH (${fetched.host} · HTTP ${fetched.status} · ${fetched.latencyMs}ms) ---\n${fetched.bodyText.slice(0, 10000)}`;
+      log.push({
+        seq: ++seq,
+        tool: "enclave.api.fetch",
+        input_hash: hashPayload(enclaveFetchSpec.url),
+        output_hash: fetched.sha256,
+        at: new Date().toISOString(),
+      });
+      sections.push(
+        `[Direct Enclave API Fetch] ${enclaveFetchSpec.method || "GET"} ${fetched.host} -> HTTP ${fetched.status} (${fetched.latencyMs}ms · sha256:${fetched.sha256.slice(0, 10)}…)`,
+      );
+    }
+
+    const extraEnclaveContext = [parsedAttachments.contextText, directFetchContext].filter(Boolean).join("\n\n");
 
     // 1. Confidential API Orchestrator (http_worker)
     if (input.template.id === "http_worker") {
@@ -394,7 +574,9 @@ app.post("/run", async (req, res) => {
         taskJson?.systemPrompt || "You are an enterprise confidential analyst operating inside an Intel TDX TEE. Provide clear, structured analysis.",
       );
       const userPrompt = String(taskJson?.prompt || plaintextTask);
-      const documentText = String(taskJson?.documentText || "").trim();
+      const documentText = [String(taskJson?.documentText || "").trim(), extraEnclaveContext]
+        .filter(Boolean)
+        .join("\n\n");
       const outputFormat = String(taskJson?.outputFormat || "markdown");
       const model = String(taskJson?.model || input.policy?.model || "gpt-4o-mini");
       const combinedUser = documentText

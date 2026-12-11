@@ -1747,13 +1747,52 @@ function RoomsInner() {
                           </select>
                         </div>
                         {vaultRole === "seller" ? (
-                          <textarea
-                            className="field-input mono"
-                            rows={3}
-                            placeholder='{"signal": "LONG_ETH", "confidence": 0.92}'
-                            value={vaultJson}
-                            onChange={(e) => setVaultJson(e.target.value)}
-                          />
+                          <div style={{ display: "grid", gap: "0.45rem" }}>
+                            <label
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "0.5rem",
+                                fontSize: "0.78rem",
+                                color: "#3f3f46",
+                                cursor: "pointer",
+                              }}
+                            >
+                              <span className="btn btn-ghost btn-sm">Upload Dataset File (JSON / CSV / TXT / PDF / DOCX / PNG)</span>
+                              <input
+                                type="file"
+                                accept=".json,.csv,.txt,.md,.pdf,.doc,.docx,.png,.jpg,.jpeg,.webp"
+                                style={{ display: "none" }}
+                                onChange={async (e) => {
+                                  const f = e.target.files?.[0];
+                                  if (!f) return;
+                                  const lower = f.name.toLowerCase();
+                                  if (lower.endsWith(".json")) {
+                                    setVaultJson(await f.text());
+                                  } else if (lower.endsWith(".txt") || lower.endsWith(".csv") || lower.endsWith(".md")) {
+                                    const text = await f.text();
+                                    setVaultJson(JSON.stringify({ fileName: f.name, mimeType: f.type || "text/plain", content: text }, null, 2));
+                                  } else {
+                                    const buf = await f.arrayBuffer();
+                                    const bytes = new Uint8Array(buf);
+                                    let bin = "";
+                                    for (let i = 0; i < bytes.length; i += 0x8000) {
+                                      bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+                                    }
+                                    setVaultJson(JSON.stringify({ fileName: f.name, mimeType: f.type || "application/octet-stream", encoding: "base64", content: btoa(bin) }));
+                                  }
+                                  e.target.value = "";
+                                }}
+                              />
+                            </label>
+                            <textarea
+                              className="field-input mono"
+                              rows={3}
+                              placeholder='{"signal": "LONG_ETH", "confidence": 0.92}'
+                              value={vaultJson}
+                              onChange={(e) => setVaultJson(e.target.value)}
+                            />
+                          </div>
                         ) : null}
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                           <button

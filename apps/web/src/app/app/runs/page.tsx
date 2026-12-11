@@ -5,6 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { api, type Agent, type Run } from "../../../lib/api";
 import { sealForTee } from "../../../lib/seal";
+import {
+  SealedFileDropzone,
+  type EnclaveFetchConfig,
+  type SealedAttachment,
+} from "../../../components/SealedFileDropzone";
 
 function statusClass(status: string) {
   if (status === "attested_ok" || status === "settled") return "status-badge status-badge--ok";
@@ -45,6 +50,10 @@ function RunsInner() {
 
   // Generic task fallback
   const [task, setTask] = useState("");
+
+  // Universal Sealed File Upload & Direct Enclave API Fetch (works across all agents)
+  const [attachments, setAttachments] = useState<SealedAttachment[]>([]);
+  const [enclaveFetch, setEnclaveFetch] = useState<EnclaveFetchConfig | null>(null);
 
   // Confidential API Orchestrator (http_worker)
   const [httpMethod, setHttpMethod] = useState<"GET" | "POST" | "PUT">("GET");
@@ -106,6 +115,10 @@ function RunsInner() {
 
   function buildPayload(): string {
     const tpl = selectedAgent?.template;
+    const universal = {
+      ...(attachments.length > 0 ? { attachments } : {}),
+      ...(enclaveFetch?.url ? { enclaveFetch } : {}),
+    };
     if (tpl === "http_worker") {
       let headers: Record<string, string> = {};
       if (httpHeaders.trim()) {
@@ -126,6 +139,7 @@ function RunsInner() {
         body,
         extractJsonPath: extractJsonPath.trim() || undefined,
         llmPostProcessPrompt: llmPostProcessPrompt.trim() || undefined,
+        ...universal,
       });
     }
     if (tpl === "chat_agent") {
@@ -136,6 +150,7 @@ function RunsInner() {
         documentText: documentText.trim(),
         outputFormat: analystFormat,
         model: analystModel,
+        ...universal,
       });
     }
     if (tpl === "webhook_stub") {
@@ -145,9 +160,15 @@ function RunsInner() {
         eventType: webhookEvent.trim() || "sealedrun.event",
         retryCount: Math.max(1, Math.min(3, Number(webhookRetries || "1"))),
         payload,
+        ...universal,
       });
     }
-    if (!task.trim()) throw new Error("Enter a task instruction");
+    if (!task.trim() && attachments.length === 0 && !enclaveFetch?.url) {
+      throw new Error("Enter a task instruction, attach a dataset, or configure an enclave API source");
+    }
+    if (attachments.length > 0 || enclaveFetch?.url) {
+      return JSON.stringify({ prompt: task.trim(), ...universal });
+    }
     return task.trim();
   }
 
@@ -427,6 +448,14 @@ function RunsInner() {
               />
             </div>
           )}
+
+          <SealedFileDropzone
+            attachments={attachments}
+            onChangeAttachments={setAttachments}
+            enclaveFetch={enclaveFetch}
+            onChangeEnclaveFetch={setEnclaveFetch}
+            showApiFetch
+          />
 
           <div>
             <button type="submit" className="btn btn-dark" disabled={busy || !agentId}>

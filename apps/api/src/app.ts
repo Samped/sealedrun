@@ -33,7 +33,7 @@ app.use(
   }),
 );
 
-app.use(express.json({ limit: "5mb" }));
+app.use(express.json({ limit: "12mb" }));
 
 let seedPromise: Promise<void> | null = null;
 function ensureSeeded() {

@@ -42,7 +42,7 @@ export const AGENT_TEMPLATES: Record<string, AgentTemplate> = {
     capabilities: [
       "Enclave-only API key & bearer token injection",
       "Strict host allowlist + SSRF private-IP firewall",
-      "JSONPath field extraction & optional AI synthesis",
+      "Sealed file upload (PDF, DOCX, TXT, JSON, PNG) & JSONPath extraction",
       "Per-call latency & SHA-256 digest in action log",
     ],
     requiredSecrets: ["API_BEARER_TOKEN (optional)", "OPENAI_API_KEY (optional)"],
@@ -72,10 +72,10 @@ export const AGENT_TEMPLATES: Record<string, AgentTemplate> = {
       "Process confidential documents and prompts inside an attested Intel TDX enclave. Supports BYOK (sealed OpenAI/Anthropic keys) or platform-hosted inference with zero prompt logging on the control plane.",
     benchmark: "Tinfoil · Phala RedPill · Maple AI (OpenSecret)",
     capabilities: [
-      "Client-side RSA-OAEP + AES-256-GCM prompt sealing",
+      "Sealed dataset upload (PDF, Word, TXT, CSV, JSON, PNG)",
+      "Direct Enclave API Fetch into Intel TDX RAM (SSRF-protected)",
       "Preset enterprise workflows (Contract Audit, Financial Memo, PII Redaction)",
-      "BYOK sealed API key or enclave fallback inference",
-      "Structured Markdown or JSON output with attested hash",
+      "BYOK sealed OpenAI / Anthropic key or enclave fallback inference",
     ],
     requiredSecrets: ["OPENAI_API_KEY or ANTHROPIC_API_KEY (optional BYOK)"],
     slaSummary: "No outbound web tools · Enclave-only LLM inference + TDX quote",
