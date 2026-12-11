@@ -24,27 +24,11 @@ export function AppAnalysisStrip() {
       .catch(() => null);
   }, []);
 
-  const metrics = [
-    {
-      kicker: "AGENTS",
-      value: stats ? String(stats.total_agents) : "—",
-      detail: stats ? `${stats.template_count} TEE templates` : "Loading…",
-    },
-    {
-      kicker: "SEALED RUNS",
-      value: stats ? String(stats.total_runs) : "—",
-      detail: stats ? `${stats.attested_runs} TDX attested` : "Loading…",
-    },
-    {
-      kicker: "SEALED WORK",
-      value: stats ? String(stats.total_sealed_work) : "—",
-      detail: stats ? `${stats.total_rooms} A2A rooms · ${stats.morse_receipts} Morse` : "Loading…",
-    },
-    {
-      kicker: "SETTLED COST",
-      value: stats ? `$${stats.settled_usdc_display}` : "—",
-      detail: "USDC on Arc Testnet",
-    },
+  const items = [
+    { label: "Agents", value: stats ? String(stats.total_agents) : "—" },
+    { label: "Sealed Runs", value: stats ? String(stats.total_runs) : "—" },
+    { label: "Sealed Work", value: stats ? String(stats.total_sealed_work) : "—" },
+    { label: "Settled Cost", value: stats ? `$${stats.settled_usdc_display} USDC` : "—" },
   ];
 
   return (
@@ -52,111 +36,85 @@ export function AppAnalysisStrip() {
       aria-label="App Analysis"
       style={{
         maxWidth: 1080,
-        margin: "2.25rem auto 0",
+        margin: "1.75rem auto 0",
         padding: "0 1.25rem",
       }}
     >
       <div
         style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "0.75rem 1.5rem",
           background: "#0b0b0d",
           color: "#fafafa",
-          borderRadius: 16,
-          padding: "1.6rem 1.75rem",
+          borderRadius: 12,
+          padding: "0.85rem 1.35rem",
           border: "1px solid #27272a",
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "0.75rem",
-            paddingBottom: "1.25rem",
-            borderBottom: "1px solid rgba(255,255,255,0.08)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-            <span
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: "50%",
-                background: "#22c55e",
-                boxShadow: "0 0 10px rgba(34,197,94,0.7)",
-                display: "inline-block",
-              }}
-            />
-            <span
-              className="mono"
-              style={{
-                fontSize: "0.74rem",
-                letterSpacing: "0.09em",
-                textTransform: "uppercase",
-                color: "#a1a1aa",
-              }}
-            >
-              App Analysis · Live Protocol Telemetry
-            </span>
-          </div>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
+          <span
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: "50%",
+              background: "#22c55e",
+              boxShadow: "0 0 8px rgba(34,197,94,0.75)",
+              display: "inline-block",
+            }}
+          />
           <span
             className="mono"
             style={{
               fontSize: "0.72rem",
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
               color: "#a1a1aa",
             }}
           >
-            Intel TDX · Arc USDC · Morse Sui
+            Live
           </span>
         </div>
 
         <div
           style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-            gap: "1.25rem",
-            paddingTop: "1.35rem",
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "0.75rem 1.75rem",
+            flex: "1 1 auto",
+            justifyContent: "space-around",
           }}
         >
-          {metrics.map((m, i) => (
+          {items.map((item) => (
             <div
-              key={m.kicker}
+              key={item.label}
               style={{
-                paddingLeft: i > 0 ? "0.25rem" : 0,
-                display: "flex",
-                flexDirection: "column",
-                gap: "0.3rem",
+                display: "inline-flex",
+                alignItems: "baseline",
+                gap: "0.45rem",
               }}
             >
               <span
                 className="mono"
                 style={{
-                  fontSize: "0.68rem",
-                  letterSpacing: "0.08em",
-                  color: "#71717a",
-                }}
-              >
-                {m.kicker}
-              </span>
-              <span
-                className="mono"
-                style={{
-                  fontSize: "2rem",
+                  fontSize: "1.05rem",
                   fontWeight: 700,
-                  letterSpacing: "-0.03em",
                   color: "#ffffff",
-                  lineHeight: 1.1,
+                  letterSpacing: "-0.02em",
                 }}
               >
-                {m.value}
+                {item.value}
               </span>
               <span
                 style={{
-                  fontSize: "0.76rem",
+                  fontSize: "0.75rem",
                   color: "#a1a1aa",
                 }}
               >
-                {m.detail}
+                {item.label}
               </span>
             </div>
           ))}
