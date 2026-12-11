@@ -241,7 +241,7 @@ export default function AppOverviewPage() {
         <Link href="/agents" className="home-kpi">
           <span className="home-kpi-label">Agents</span>
           <strong className="home-kpi-val">{loading ? "—" : stats.agents}</strong>
-          <span className="home-kpi-sub">$0.01 · $0.02 · $0.25</span>
+          <span className="home-kpi-sub">$0.01 · $0.02 · $0.50</span>
         </Link>
 
         <div className="home-kpi">

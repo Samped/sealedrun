@@ -74,11 +74,11 @@ type NftPreview = {
 };
 
 const MODES: { id: RoomMode; label: string; fullTitle: string; priceDisplay: string }[] = [
-  { id: "sealed_auction", label: "Auction House", fullTitle: "Sealed-Bid Auction House", priceDisplay: "0.25" },
+  { id: "sealed_auction", label: "Auction House", fullTitle: "Sealed-Bid Auction House", priceDisplay: "0.50" },
   { id: "sealed_chat", label: "Deal Room", fullTitle: "Confidential Deal Room", priceDisplay: "0.01" },
-  { id: "sealed_match", label: "OTC Dark Pool", fullTitle: "Institutional OTC Dark Pool", priceDisplay: "0.25" },
+  { id: "sealed_match", label: "OTC Dark Pool", fullTitle: "Institutional OTC Dark Pool", priceDisplay: "0.50" },
   { id: "sealed_quorum", label: "Governance Quorum", fullTitle: "Private Governance & Dispute Quorum", priceDisplay: "0.02" },
-  { id: "sealed_data_exchange", label: "Data Vault", fullTitle: "Atomic Data Escrow Vault", priceDisplay: "0.25" },
+  { id: "sealed_data_exchange", label: "Data Vault", fullTitle: "Atomic Data Escrow Vault", priceDisplay: "0.50" },
 ];
 
 const RULE_LABELS: Record<string, string> = {
@@ -941,7 +941,7 @@ function RoomsInner() {
               <button type="submit" className="btn btn-dark btn-sm" disabled={busy}>
                 {busy
                   ? "Creating & auto-funding on Arc…"
-                  : `Create & Auto-Fund ($${MODES.find((m) => m.id === mode)?.priceDisplay ?? "0.25"} USDC)`}
+                  : `Create & Auto-Fund ($${MODES.find((m) => m.id === mode)?.priceDisplay ?? "0.50"} USDC)`}
               </button>
             </div>
           </div>

@@ -23,9 +23,9 @@ type EvalResult = {
 export const DEFAULT_ROOM_PRICE_USDC: Record<RoomMode, number> = {
   sealed_chat: 10_000,           // $0.01 (light)
   sealed_quorum: 20_000,         // $0.02 (medium)
-  sealed_auction: 250_000,       // $0.25 (hard)
-  sealed_match: 250_000,         // $0.25 (hard)
-  sealed_data_exchange: 250_000, // $0.25 (hard)
+  sealed_auction: 500_000,       // $0.50 (hard)
+  sealed_match: 500_000,         // $0.50 (hard)
+  sealed_data_exchange: 500_000, // $0.50 (hard)
 };
 
 export async function createRoom(input: {

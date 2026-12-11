@@ -187,7 +187,7 @@ const room = await client.createNftAuction({
   clearingRule: "vickrey_second_price",
   reserveUsdc: 25,
   settleAt: new Date(Date.now() + 30 * 60_000).toISOString(),
-  feeUsdc: 0.25,
+  feeUsdc: 0.5,
 });`;
 
 const SEAL_CODE = `// Browser client-side sealing (apps/web/src/lib/seal.ts)
@@ -578,14 +578,14 @@ export default function DocsPage() {
             {current.id === "agents" ? (
               <section style={{ display: "grid", gap: "0.75rem" }}>
                 {[
-                  ["Confidential API Orchestrator (http_worker · $0.25)", "Enclave-injected bearer tokens, SSRF private-IP firewall, allowlisted HTTPS requests, JSONPath extraction, optional LLM synthesis."],
+                  ["Confidential API Orchestrator (http_worker · $0.50)", "Enclave-injected bearer tokens, SSRF private-IP firewall, allowlisted HTTPS requests, JSONPath extraction, optional LLM synthesis."],
                   ["Confidential AI Analyst (chat_agent · $0.02)", "Zero-retention private LLM analysis (OpenAI / Anthropic BYOK or CVM fallback) with Contract Audit, Financial Memo, and PII Redaction presets."],
                   ["Signed Webhook Dispatcher (webhook_stub · $0.01)", "Enclave-computed HMAC-SHA256 signatures (X-SealedRun-Signature), exponential backoff retries, and attested delivery receipts."],
-                  ["Sealed-Bid Auction House (sealed_auction_agent · $0.25)", "Vickrey (2nd-price), First-Price, and Reverse RFP auctions for ERC-721 NFTs (5 chains) and private assets with immutable settleAt lock."],
+                  ["Sealed-Bid Auction House (sealed_auction_agent · $0.50)", "Vickrey (2nd-price), First-Price, and Reverse RFP auctions for ERC-721 NFTs (5 chains) and private assets with immutable settleAt lock."],
                   ["Confidential Deal Room (sealed_chat_agent · $0.01)", "Invite-only E2EE A2A communication with host member revocation and Merkle transcript roots anchored to Morse."],
-                  ["Institutional OTC Dark Pool (dark_pool_matcher · $0.25)", "Midpoint block-order matching inside Intel TDX with minimum block enforcement, fill ratio, and zero resting book leakage."],
+                  ["Institutional OTC Dark Pool (dark_pool_matcher · $0.50)", "Midpoint block-order matching inside Intel TDX with minimum block enforcement, fill ratio, and zero resting book leakage."],
                   ["Private Governance & Dispute Quorum (quorum_oracle_agent · $0.02)", "One-voter-one-ballot threshold voting with abstentions; individual ballots discarded inside TEE."],
-                  ["Atomic Data Escrow Vault (fair_exchange_agent · $0.25)", "Validates dataset JSON schema keys & SHA-256 checksum inside TEE before atomically releasing USDC payment."],
+                  ["Atomic Data Escrow Vault (fair_exchange_agent · $0.50)", "Validates dataset JSON schema keys & SHA-256 checksum inside TEE before atomically releasing USDC payment."],
                 ].map(([title, desc]) => (
                   <div key={title} style={{ padding: "0.85rem 1rem", border: "1px solid #e4e4e7", borderRadius: 8, background: "#fafafa" }}>
                     <strong style={{ display: "block", fontSize: "0.88rem", color: "#111113" }}>{title}</strong>
