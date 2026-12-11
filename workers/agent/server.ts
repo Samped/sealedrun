@@ -11,6 +11,7 @@ import express from "express";
 import http from "node:http";
 import { inflateRawSync } from "node:zlib";
 import {
+  createCipheriv,
   createDecipheriv,
   createHash,
   createHmac,
@@ -47,6 +48,22 @@ function reportDataHash(nonce: string, root: string, composeHash: string): strin
  * 1) "rsa-aes-gcm:v1" — hybrid encrypted to this worker's RSA-OAEP public key (API cannot read)
  * 2) plain JSON/string when running in local mock/sim fallback
  */
+function encryptReportOutput(plaintext: string, keyB64: string): string {
+  const keyBuf = Buffer.from(keyB64.trim(), "base64");
+  if (keyBuf.length !== 32) {
+    throw new Error("reply_key must be a 32-byte base64 AES-256 key");
+  }
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", keyBuf, iv);
+  const ct = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final(), cipher.getAuthTag()]);
+  const body = JSON.stringify({
+    alg: "AES-256-GCM",
+    iv: iv.toString("base64"),
+    ct: ct.toString("base64"),
+  });
+  return `sealedrun-report:v1:${Buffer.from(body, "utf8").toString("base64")}`;
+}
+
 function unsealEnvelope(ciphertext: string): string {
   if (!ciphertext.startsWith("sealed:v1:")) {
     // In phala mode, plaintext input is never accepted: everything must be sealed to this enclave.
@@ -737,7 +754,10 @@ app.post("/run", async (req, res) => {
       }
     }
 
-    const summary = sections.join("\n\n") || `TEE executed (${plaintextTask.length} chars).`;
+    const rawSummary = sections.join("\n\n") || `TEE executed (${plaintextTask.length} chars).`;
+    const replyKey =
+      parsedTask && typeof parsedTask.reply_key === "string" ? parsedTask.reply_key.trim() : "";
+    const summary = replyKey ? encryptReportOutput(rawSummary, replyKey) : rawSummary;
 
     const nonce = randomBytes(32).toString("hex");
     const root = computeRoot(log);

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { api, type Agent, type Run } from "../../../lib/api";
 import { sealForTee } from "../../../lib/seal";
+import { getOrCreateReportKey } from "../../../lib/reportCrypto";
 import {
   SealedFileDropzone,
   type EnclaveFetchConfig,
@@ -178,8 +179,16 @@ function RunsInner() {
     setBusy(true);
     setErr(null);
     try {
-      const plaintextPayload = buildPayload();
-      const sealedTask = await sealForTee(plaintextPayload);
+      const rawPayload = buildPayload();
+      const replyKey = getOrCreateReportKey();
+      let payloadWithReplyKey: string;
+      try {
+        const parsed = JSON.parse(rawPayload) as Record<string, unknown>;
+        payloadWithReplyKey = JSON.stringify({ ...parsed, reply_key: replyKey });
+      } catch {
+        payloadWithReplyKey = JSON.stringify({ prompt: rawPayload, reply_key: replyKey });
+      }
+      const sealedTask = await sealForTee(payloadWithReplyKey);
       const run = await api<Run>("/v1/runs", {
         method: "POST",
         body: JSON.stringify({ agent_id: agentId, task: sealedTask }),

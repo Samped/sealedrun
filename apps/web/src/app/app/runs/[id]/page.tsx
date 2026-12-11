@@ -30,10 +30,41 @@ export default function RunDetailPage() {
   const [reportBusy, setReportBusy] = useState(false);
   const [reportMsg, setReportMsg] = useState<string | null>(null);
   const [decryptedReport, setDecryptedReport] = useState<string | null>(null);
+  const [decryptedSummary, setDecryptedSummary] = useState<string | null>(null);
+  const [summaryDecryptErr, setSummaryDecryptErr] = useState<string | null>(null);
   const [keyReady, setKeyReady] = useState(false);
   useEffect(() => {
     setKeyReady(hasReportKey());
   }, []);
+
+  useEffect(() => {
+    if (!run?.summary) {
+      setDecryptedSummary(null);
+      setSummaryDecryptErr(null);
+      return;
+    }
+    if (!run.summary.startsWith("sealedrun-report:v1:")) {
+      setDecryptedSummary(run.summary);
+      setSummaryDecryptErr(null);
+      return;
+    }
+    if (!hasReportKey()) {
+      setDecryptedSummary(null);
+      setSummaryDecryptErr("Encrypted in Intel TDX — restore your report key to decrypt locally.");
+      return;
+    }
+    void decryptReport(run.summary, getOrCreateReportKey())
+      .then((pt) => {
+        setDecryptedSummary(pt);
+        setSummaryDecryptErr(null);
+      })
+      .catch(() => {
+        setDecryptedSummary(null);
+        setSummaryDecryptErr("This browser's report key could not decrypt this run. Restore the matching report key.");
+      });
+  }, [run?.summary, keyReady]);
+
+  const effectiveSummary = decryptedSummary ?? (run?.summary && !run.summary.startsWith("sealedrun-report:v1:") ? run.summary : null);
 
   function buildReportPlaintext(r: Run): string {
     return JSON.stringify(
@@ -181,8 +212,8 @@ export default function RunDetailPage() {
   }
 
   function downloadReport() {
-    if (!run?.summary) return;
-    const blob = new Blob([run.summary], { type: "text/markdown;charset=utf-8" });
+    if (!effectiveSummary || !run) return;
+    const blob = new Blob([effectiveSummary], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -295,8 +326,8 @@ export default function RunDetailPage() {
   }
 
   function downloadPdf() {
-    if (!run?.summary) return;
-    const { metaBadges, body } = parseReport(run.summary);
+    if (!effectiveSummary || !run) return;
+    const { metaBadges, body } = parseReport(effectiveSummary);
     const escapeHtml = (s: string) =>
       s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const fmtInline = (s: string) =>
@@ -402,53 +433,57 @@ export default function RunDetailPage() {
       <section className="dash-panel" style={{ minWidth: 0, overflow: "hidden" }}>
         <div className="dash-panel-head" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
           <h2>Agent Output &amp; Analysis</h2>
-          <div style={{ display: "flex", gap: "0.45rem", alignItems: "center", flexWrap: "wrap" }}>
-            {run.summary ? (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(run.summary || "");
-                    setCopiedOutput(true);
-                    setTimeout(() => setCopiedOutput(false), 1500);
+              <div style={{ display: "flex", gap: "0.45rem", alignItems: "center", flexWrap: "wrap" }}>
+                {effectiveSummary ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(effectiveSummary || "");
+                        setCopiedOutput(true);
+                        setTimeout(() => setCopiedOutput(false), 1500);
+                      }}
+                    >
+                      {copiedOutput ? "Copied" : "Copy Output"}
+                    </button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={downloadReport}>
+                      .md
+                    </button>
+                    <button type="button" className="btn btn-dark btn-sm" onClick={downloadPdf}>
+                      Download PDF
+                    </button>
+                  </>
+                ) : (
+                  <span className="mono muted">{run.agent_template}</span>
+                )}
+              </div>
+            </div>
+            <div className="dash-panel-body">
+              {effectiveSummary ? (
+                <div
+                  style={{
+                    background: "#ffffff",
+                    border: "1px solid #e4e4e7",
+                    borderRadius: 8,
+                    padding: "1.1rem 1.25rem",
+                    fontSize: "0.9rem",
+                    maxWidth: "100%",
+                    overflowWrap: "anywhere",
+                    wordBreak: "break-word",
                   }}
                 >
-                  {copiedOutput ? "Copied" : "Copy Output"}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={downloadReport}>
-                  .md
-                </button>
-                <button type="button" className="btn btn-dark btn-sm" onClick={downloadPdf}>
-                  Download PDF
-                </button>
-              </>
-            ) : (
-              <span className="mono muted">{run.agent_template}</span>
-            )}
-          </div>
-        </div>
-        <div className="dash-panel-body">
-          {run.summary ? (
-            <div
-              style={{
-                background: "#ffffff",
-                border: "1px solid #e4e4e7",
-                borderRadius: 8,
-                padding: "1.1rem 1.25rem",
-                fontSize: "0.9rem",
-                maxWidth: "100%",
-                overflowWrap: "anywhere",
-                wordBreak: "break-word",
-              }}
-            >
-              {renderFormattedOutput(run.summary)}
-            </div>
-          ) : (
-            <p className="muted" style={{ margin: 0 }}>
-              Output will appear once escrow is funded and execution completes.
-            </p>
-          )}
+                  {renderFormattedOutput(effectiveSummary)}
+                </div>
+              ) : summaryDecryptErr ? (
+                <div className="flash flash-err" style={{ margin: 0 }}>
+                  {summaryDecryptErr}
+                </div>
+              ) : (
+                <p className="muted" style={{ margin: 0 }}>
+                  Output will appear once escrow is funded and execution completes.
+                </p>
+              )}
 
           <div
             style={{
