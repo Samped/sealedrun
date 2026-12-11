@@ -658,6 +658,54 @@ router.get("/v1/runs", requireAuth, async (req, res) => {
   res.json({ data: runs.map(serializeRun) });
 });
 
+/** Public network-wide App Analysis stats (no PII, aggregate counts only). */
+router.get("/v1/stats", async (_req, res) => {
+  try {
+    const [
+      totalAgents,
+      totalRuns,
+      attestedRuns,
+      totalRooms,
+      settledRunsAgg,
+      settledRoomsAgg,
+      morseRuns,
+      morseRooms,
+    ] = await Promise.all([
+      prisma.agentProfile.count(),
+      prisma.run.count(),
+      prisma.run.count({ where: { status: "attested_ok" } }),
+      prisma.room.count(),
+      prisma.run.aggregate({
+        where: { paymentStatus: "settled" },
+        _sum: { priceUsdc: true },
+      }),
+      prisma.room.aggregate({
+        where: { paymentStatus: "settled" },
+        _sum: { priceUsdc: true },
+      }),
+      prisma.run.count({ where: { morseEntry: { not: null } } }),
+      prisma.room.count({ where: { morseEntry: { not: null } } }),
+    ]);
+
+    const settledMicro =
+      (settledRunsAgg._sum.priceUsdc ?? 0) + (settledRoomsAgg._sum.priceUsdc ?? 0);
+
+    res.json({
+      total_agents: totalAgents,
+      template_count: Object.keys(AGENT_TEMPLATES).length,
+      total_runs: totalRuns,
+      attested_runs: attestedRuns,
+      total_rooms: totalRooms,
+      total_sealed_work: totalRuns + totalRooms,
+      settled_usdc_micro: settledMicro,
+      settled_usdc_display: (settledMicro / 1_000_000).toFixed(2),
+      morse_receipts: morseRuns + morseRooms,
+    });
+  } catch (e) {
+    res.status(500).json({ error: e instanceof Error ? e.message : "Failed to load stats" });
+  }
+});
+
 /** TEE status + worker public key for client/SDK E2E sealing. */
 let cachedWorkerPubkey: { data: unknown; expiresAt: number } | null = null;
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandMark } from "../components/BrandMark";
+import { AppAnalysisStrip } from "../components/AppAnalysisStrip";
 
 const SDK_SNIPPET = `import { SealedRunClient, verifyReceipt } from "@sealedrun/sdk";
 
@@ -113,6 +114,8 @@ export default function HomePage() {
             </div>
           </div>
         </section>
+
+        <AppAnalysisStrip />
 
         <section id="sdk" className="sdk-section">
           <div>
