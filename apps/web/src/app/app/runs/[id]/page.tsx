@@ -164,11 +164,14 @@ export default function RunDetailPage() {
     if (run.morse_entry) return;
     if (!opts?.force && morseRequested.current) return;
     morseRequested.current = true;
-    setMorseMsg("Publishing Morse receipt…");
-    const maxAttempts = 3;
+    const maxAttempts = 4;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      setMorseMsg(`Publishing Morse receipt… (${attempt}/${maxAttempts}, Walrus may take ~30s)`);
       try {
-        const r = await api<{ ok: boolean; error?: string }>(`/v1/runs/${id}/publish-morse`, { method: "POST" });
+        const r = await api<{ ok: boolean; error?: string }>(`/v1/runs/${id}/publish-morse`, {
+          method: "POST",
+          signal: AbortSignal.timeout(55_000),
+        });
         if (r.ok) {
           setMorseMsg(null);
           await load().catch(() => {});
@@ -180,15 +183,20 @@ export default function RunDetailPage() {
           break;
         }
         setMorseMsg(`Walrus busy — retry ${attempt + 1}/${maxAttempts}…`);
-        await new Promise((r) => setTimeout(r, 2_500 * attempt));
+        await new Promise((r) => setTimeout(r, 2_000 * attempt));
       } catch (e) {
-        const err = e instanceof Error ? e.message : "Morse publish failed";
+        const err =
+          e instanceof Error
+            ? e.name === "TimeoutError" || e.name === "AbortError"
+              ? "Walrus upload timed out"
+              : e.message
+            : "Morse publish failed";
         if (attempt === maxAttempts) {
           setMorseMsg(err);
           break;
         }
         setMorseMsg(`Walrus busy — retry ${attempt + 1}/${maxAttempts}…`);
-        await new Promise((r) => setTimeout(r, 2_500 * attempt));
+        await new Promise((r) => setTimeout(r, 2_000 * attempt));
       }
     }
     await load().catch(() => {});
@@ -563,7 +571,7 @@ export default function RunDetailPage() {
                     {morseMsg &&
                     !morseMsg.startsWith("Publishing") &&
                     !morseMsg.startsWith("Walrus busy")
-                      ? `failed: ${morseMsg.slice(0, 120)}`
+                      ? `failed: ${morseMsg.slice(0, 140)}`
                       : morseMsg || "pending"}
                   </span>
                   {morseMsg &&

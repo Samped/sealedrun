@@ -73,28 +73,6 @@ async function resolveBundledMorseCli(path: PathModule): Promise<string | null> 
   return null;
 }
 
-function isTransientWalrusError(message: string): boolean {
-  const m = message.toLowerCase();
-  return (
-    m.includes("aborted") ||
-    m.includes("timeout") ||
-    m.includes("timed out") ||
-    m.includes("network issue") ||
-    m.includes("walrus call failed") ||
-    m.includes("econnreset") ||
-    m.includes("fetch failed") ||
-    m.includes("socket hang up") ||
-    m.includes("temporarily unavailable") ||
-    m.includes("503") ||
-    m.includes("502") ||
-    m.includes("429")
-  );
-}
-
-async function sleep(ms: number): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 async function publishJsonEntryOnce(
   entryName: string,
   payload: object,
@@ -190,15 +168,15 @@ async function publishJsonEntryOnce(
       void tmp.unlink(file).catch(() => {});
       resolve(result);
     };
-    // Keep under a single Vercel invocation budget; the run page retries across invocations.
+    // Fail fast so the run page can retry across fresh serverless invocations.
     const timer = setTimeout(() => {
       try {
         child.kill("SIGKILL");
       } catch {
         // ignore
       }
-      finish({ ok: false, error: "morse CLI timed out after 50s" });
-    }, 50_000);
+      finish({ ok: false, error: "morse CLI timed out after 35s (Walrus upload relay)" });
+    }, 35_000);
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
     child.on("close", (code) => {
@@ -237,19 +215,11 @@ async function publishJsonEntryOnce(
   });
 }
 
-/**
- * One in-process retry for transient Walrus aborts (fits ~2×50s inside Pro maxDuration).
- * The run page also retries across separate serverless invocations.
- */
+/** Single attempt per invocation — frontend / callers retry across separate requests. */
 async function publishJsonEntry(
   entryName: string,
   payload: object,
 ): Promise<MorsePublishResult> {
-  const first = await publishJsonEntryOnce(entryName, payload);
-  if (first.ok || ("skipped" in first && first.skipped)) return first;
-  const err = "error" in first ? first.error : "";
-  if (!isTransientWalrusError(err)) return first;
-  await sleep(2_500);
   return publishJsonEntryOnce(entryName, payload);
 }
 
