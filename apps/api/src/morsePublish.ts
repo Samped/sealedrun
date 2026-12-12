@@ -61,7 +61,7 @@ export function buildRunReceiptPayload(run: {
 
 async function walrusBlobAlive(url: string): Promise<boolean> {
   try {
-    const res = await fetch(url, { method: "GET", signal: AbortSignal.timeout(12_000) });
+    const res = await fetch(url, { method: "GET", signal: AbortSignal.timeout(5_000) });
     return res.ok;
   } catch {
     return false;
@@ -111,6 +111,19 @@ export async function ensureRunReceiptsPublished(runId: string): Promise<EnsureP
     }
   }
 
+  // Always materialize a usable public receipt URL first (never leave the UI hanging).
+  if (!morseEntry || !morseUrl) {
+    const entry = `run-${run.id}`;
+    const fallbackUrl = `${publicApiBase()}/v1/receipts/${run.id}`;
+    await prisma.run.update({
+      where: { id: run.id },
+      data: { morseEntry: entry, morseUrl: fallbackUrl },
+    });
+    morseEntry = entry;
+    morseUrl = fallbackUrl;
+    receipt = "published";
+  }
+
   const needsWalrusReceipt = !isWalrusBlobUrl(morseUrl);
   if (needsWalrusReceipt) {
     try {
@@ -124,44 +137,35 @@ export async function ensureRunReceiptsPublished(runId: string): Promise<EnsureP
           where: { id: run.id },
           data: { morseEntry: morse.entry_name, morseUrl: morse.view_url },
         });
-        receipt = isApiFallbackReceiptUrl(morseUrl) ? "upgraded" : "published";
+        receipt = "upgraded";
         morseEntry = morse.entry_name;
         morseUrl = morse.view_url;
       } else {
+        receipt = receipt === "published" ? "published" : "failed";
         lastError = morse.ok ? "missing view_url" : "reason" in morse ? morse.reason : morse.error;
-        // Immediate usable receipt while Walrus testnet is mid-epoch / rate-limited.
-        if (!morseEntry || isApiFallbackReceiptUrl(morseUrl)) {
-          const entry = `run-${run.id}`;
-          const fallbackUrl = `${publicApiBase()}/v1/receipts/${run.id}`;
-          await prisma.run.update({
-            where: { id: run.id },
-            data: { morseEntry: entry, morseUrl: fallbackUrl },
-          });
-          receipt = "published";
-          morseEntry = entry;
-          morseUrl = fallbackUrl;
-        } else {
-          receipt = "failed";
-        }
       }
     } catch (e) {
+      receipt = receipt === "published" ? "published" : "failed";
       lastError = e instanceof Error ? e.message : "Receipt publish failed";
-      if (!morseEntry) {
-        const entry = `run-${run.id}`;
-        const fallbackUrl = `${publicApiBase()}/v1/receipts/${run.id}`;
-        await prisma.run.update({
-          where: { id: run.id },
-          data: { morseEntry: entry, morseUrl: fallbackUrl },
-        });
-        receipt = "published";
-        morseEntry = entry;
-        morseUrl = fallbackUrl;
-      } else {
-        receipt = "failed";
-      }
     }
   } else {
     receipt = "already";
+  }
+
+  if (
+    !reportEntry &&
+    !reportUrl &&
+    run.summary?.startsWith("sealedrun-report:v1:")
+  ) {
+    const entry = `report-${run.id}`;
+    const fallbackUrl = `${publicApiBase()}/v1/receipts/${run.id}/report`;
+    await prisma.run.update({
+      where: { id: run.id },
+      data: { reportMorseEntry: entry, reportMorseUrl: fallbackUrl },
+    });
+    reportEntry = entry;
+    reportUrl = fallbackUrl;
+    report = "published";
   }
 
   const needsWalrusReport =
@@ -174,39 +178,17 @@ export async function ensureRunReceiptsPublished(runId: string): Promise<EnsureP
           where: { id: run.id },
           data: { reportMorseEntry: pub.entry_name, reportMorseUrl: pub.view_url },
         });
-        report = isApiFallbackReceiptUrl(reportUrl) ? "upgraded" : "published";
+        report = "upgraded";
         reportEntry = pub.entry_name;
         reportUrl = pub.view_url;
       } else {
-        report = "failed";
+        report = report === "published" ? "published" : "failed";
         lastError =
           lastError || (pub.ok ? "missing view_url" : "reason" in pub ? pub.reason : pub.error);
-        if (!reportEntry) {
-          const entry = `report-${run.id}`;
-          const fallbackUrl = `${publicApiBase()}/v1/receipts/${run.id}/report`;
-          await prisma.run.update({
-            where: { id: run.id },
-            data: { reportMorseEntry: entry, reportMorseUrl: fallbackUrl },
-          });
-          report = "published";
-          reportEntry = entry;
-          reportUrl = fallbackUrl;
-        }
       }
     } catch (e) {
-      report = "failed";
+      report = report === "published" ? "published" : "failed";
       lastError = lastError || (e instanceof Error ? e.message : "Report publish failed");
-      if (!reportEntry && run.summary?.startsWith("sealedrun-report:v1:")) {
-        const entry = `report-${run.id}`;
-        const fallbackUrl = `${publicApiBase()}/v1/receipts/${run.id}/report`;
-        await prisma.run.update({
-          where: { id: run.id },
-          data: { reportMorseEntry: entry, reportMorseUrl: fallbackUrl },
-        });
-        report = "published";
-        reportEntry = entry;
-        reportUrl = fallbackUrl;
-      }
     }
   } else if (isWalrusBlobUrl(reportUrl)) {
     report = "already";
@@ -225,7 +207,7 @@ export async function ensureRunReceiptsPublished(runId: string): Promise<EnsureP
 }
 
 /** Sweep attested runs missing Walrus blobs (including API fallbacks / dead expired blobs). */
-export async function publishPendingRuns(limit = 8): Promise<EnsurePublishResult[]> {
+export async function publishPendingRuns(limit = 3): Promise<EnsurePublishResult[]> {
   const [missing, maybeDead] = await Promise.all([
     prisma.run.findMany({
       where: {
@@ -259,7 +241,7 @@ export async function publishPendingRuns(limit = 8): Promise<EnsurePublishResult
         OR: [{ morseUrl: { contains: "walrus" } }, { reportMorseUrl: { contains: "walrus" } }],
       },
       orderBy: { completedAt: "desc" },
-      take: Math.min(5, limit),
+      take: Math.min(2, limit),
       select: { id: true },
     }),
   ]);

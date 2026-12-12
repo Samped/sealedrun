@@ -69,12 +69,10 @@ function publisherBases(): string[] {
     // No public Mainnet publisher — Morse CLI / upload relay only.
     return [];
   }
+  // Keep this short — serverless invocations must fail fast and fall back.
   return [
     "https://publisher.walrus-testnet.walrus.space",
     "https://publisher.testnet.walrus.atalma.io",
-    "https://walrus-testnet-publisher.stakeme.pro",
-    "https://walrus-testnet-publisher.everstake.one",
-    "https://wal-publisher-testnet.staketab.org",
   ];
 }
 
@@ -114,7 +112,7 @@ async function publishViaHttpPublisher(
         method: "PUT",
         headers: { "content-type": "application/json", accept: "application/json" },
         body: bytes,
-        signal: AbortSignal.timeout(25_000),
+        signal: AbortSignal.timeout(8_000),
       });
       const text = await res.text();
       if (res.status === 429) {
@@ -332,20 +330,23 @@ async function publishJsonEntry(
   const http = await publishViaHttpPublisher(safeName, payload);
   if (http.ok) return http;
 
-  const httpErr = "error" in http ? http.error : "";
-  // When publishers are rate-limited, Morse CLI hits the same congested Walrus — skip it.
-  if (httpErr.includes("rate limited") && !process.env.MORSE_CLI_FALLBACK?.trim()) {
-    return { ok: false, error: httpErr };
+  // Skip Morse CLI by default — it hangs 30–130s under Walrus epoch changes and blows
+  // serverless budgets. Opt in with MORSE_CLI_FALLBACK=1 when the network is healthy.
+  if (!process.env.MORSE_CLI_FALLBACK?.trim()) {
+    return { ok: false, error: "error" in http ? http.error : "Walrus publish failed" };
   }
 
   const cli = await publishViaMorseCli(safeName, payload);
   if (cli.ok) return cli;
   if ("skipped" in cli && cli.skipped) {
-    return { ok: false, error: httpErr || "Walrus publish failed" };
+    return { ok: false, error: "error" in http ? http.error : "Walrus publish failed" };
   }
   return {
     ok: false,
-    error: [httpErr, "error" in cli ? cli.error : null]
+    error: [
+      "error" in http ? http.error : null,
+      "error" in cli ? cli.error : null,
+    ]
       .filter(Boolean)
       .join(" || ")
       .slice(0, 500),
