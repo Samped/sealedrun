@@ -106,12 +106,13 @@ async function settleAndUpdateMorse(
   // Auto-publish the Morse receipt right after Arc settlement, capped so the serverless
   // invocation stays inside its budget. If the cap hits, the run page publishes it instead
   // (POST /v1/runs/:id/publish-morse), so a slow Walrus upload never loses the receipt.
+  // Best-effort only — full retries happen on POST /v1/runs/:id/publish-morse from the run page.
   const morse = await withTimeout(
     publishRunReceipt(attestation, {
       status_line: `attested_ok (${toolCount} tools, arc_settled)`,
       arc_tx_hash: settle.tx_hash,
     }),
-    35_000,
+    45_000,
   );
   if (morse && morse.ok) {
     await prisma.run.update({

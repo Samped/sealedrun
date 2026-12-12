@@ -159,22 +159,48 @@ export default function RunDetailPage() {
     setRun(r);
   }, [id]);
 
+  async function publishMorseReceipt(opts?: { force?: boolean }) {
+    if (!id || !run) return;
+    if (run.morse_entry) return;
+    if (!opts?.force && morseRequested.current) return;
+    morseRequested.current = true;
+    setMorseMsg("Publishing Morse receipt…");
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const r = await api<{ ok: boolean; error?: string }>(`/v1/runs/${id}/publish-morse`, { method: "POST" });
+        if (r.ok) {
+          setMorseMsg(null);
+          await load().catch(() => {});
+          return;
+        }
+        const err = r.error || "Morse publish failed";
+        if (attempt === maxAttempts) {
+          setMorseMsg(err);
+          break;
+        }
+        setMorseMsg(`Walrus busy — retry ${attempt + 1}/${maxAttempts}…`);
+        await new Promise((r) => setTimeout(r, 2_500 * attempt));
+      } catch (e) {
+        const err = e instanceof Error ? e.message : "Morse publish failed";
+        if (attempt === maxAttempts) {
+          setMorseMsg(err);
+          break;
+        }
+        setMorseMsg(`Walrus busy — retry ${attempt + 1}/${maxAttempts}…`);
+        await new Promise((r) => setTimeout(r, 2_500 * attempt));
+      }
+    }
+    await load().catch(() => {});
+  }
+
   // Publish the Morse receipt once the run is attested, in its own API invocation.
   useEffect(() => {
     if (!run || !id) return;
     if (run.status !== "attested_ok" || run.morse_entry || morseRequested.current) return;
-    morseRequested.current = true;
-    setMorseMsg("Publishing Morse receipt…");
-    void (async () => {
-      try {
-        const r = await api<{ ok: boolean; error?: string }>(`/v1/runs/${id}/publish-morse`, { method: "POST" });
-        setMorseMsg(r.ok ? null : r.error || "Morse publish failed");
-      } catch (e) {
-        setMorseMsg(e instanceof Error ? e.message : "Morse publish failed");
-      }
-      await load().catch(() => {});
-    })();
-  }, [run, id, load]);
+    void publishMorseReceipt();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run, id]);
 
   useEffect(() => {
     void load().catch((e) => setErr(e instanceof Error ? e.message : "Failed to load run"));
@@ -532,8 +558,25 @@ export default function RunDetailPage() {
                   </span>
                 )
               ) : (
-                <span className="mono muted" title={morseMsg || undefined}>
-                  {morseMsg && morseMsg !== "Publishing Morse receipt…" ? `failed: ${morseMsg.slice(0, 120)}` : morseMsg || "pending"}
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                  <span className="mono muted" title={morseMsg || undefined}>
+                    {morseMsg &&
+                    !morseMsg.startsWith("Publishing") &&
+                    !morseMsg.startsWith("Walrus busy")
+                      ? `failed: ${morseMsg.slice(0, 120)}`
+                      : morseMsg || "pending"}
+                  </span>
+                  {morseMsg &&
+                  !morseMsg.startsWith("Publishing") &&
+                  !morseMsg.startsWith("Walrus busy") ? (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => void publishMorseReceipt({ force: true })}
+                    >
+                      Retry Morse
+                    </button>
+                  ) : null}
                 </span>
               )}
             </div>

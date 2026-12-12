@@ -73,7 +73,29 @@ async function resolveBundledMorseCli(path: PathModule): Promise<string | null> 
   return null;
 }
 
-async function publishJsonEntry(
+function isTransientWalrusError(message: string): boolean {
+  const m = message.toLowerCase();
+  return (
+    m.includes("aborted") ||
+    m.includes("timeout") ||
+    m.includes("timed out") ||
+    m.includes("network issue") ||
+    m.includes("walrus call failed") ||
+    m.includes("econnreset") ||
+    m.includes("fetch failed") ||
+    m.includes("socket hang up") ||
+    m.includes("temporarily unavailable") ||
+    m.includes("503") ||
+    m.includes("502") ||
+    m.includes("429")
+  );
+}
+
+async function sleep(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function publishJsonEntryOnce(
   entryName: string,
   payload: object,
 ): Promise<MorsePublishResult> {
@@ -90,7 +112,6 @@ async function publishJsonEntry(
   const path = await import("node:path");
   const os = await import("node:os");
   const { spawn } = await import("node:child_process");
-  const { createRequire } = await import("node:module");
 
   const file = path.join(os.tmpdir(), `sealedrun-${safeName}-${Date.now()}.json`);
   await tmp.writeFile(file, JSON.stringify(payload, null, 2), "utf8");
@@ -98,12 +119,18 @@ async function publishJsonEntry(
   let cmd = "morse";
   const pubId = process.env.MORSE_PUBLICATION!.trim();
   const collection = (process.env.MORSE_COLLECTION || "runs").trim();
+  // Prefer Mysten's public testnet/mainnet upload relay; "auto" sometimes picks a flaky peer.
+  const uploadRelay =
+    process.env.MORSE_UPLOAD_RELAY?.trim() ||
+    (process.env.MORSE_NETWORK === "mainnet"
+      ? "https://upload-relay.mainnet.walrus.space"
+      : "https://upload-relay.testnet.walrus.space");
   let args = [
     "--json",
     "-q",
     "--yes",
     "--upload-relay",
-    "auto",
+    uploadRelay,
     "entry",
     "add",
     safeName,
@@ -163,14 +190,15 @@ async function publishJsonEntry(
       void tmp.unlink(file).catch(() => {});
       resolve(result);
     };
+    // Keep under a single Vercel invocation budget; the run page retries across invocations.
     const timer = setTimeout(() => {
       try {
         child.kill("SIGKILL");
       } catch {
         // ignore
       }
-      finish({ ok: false, error: "morse CLI timed out after 55s" });
-    }, 55_000);
+      finish({ ok: false, error: "morse CLI timed out after 50s" });
+    }, 50_000);
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
     child.on("close", (code) => {
@@ -207,6 +235,22 @@ async function publishJsonEntry(
       });
     });
   });
+}
+
+/**
+ * One in-process retry for transient Walrus aborts (fits ~2×50s inside Pro maxDuration).
+ * The run page also retries across separate serverless invocations.
+ */
+async function publishJsonEntry(
+  entryName: string,
+  payload: object,
+): Promise<MorsePublishResult> {
+  const first = await publishJsonEntryOnce(entryName, payload);
+  if (first.ok || ("skipped" in first && first.skipped)) return first;
+  const err = "error" in first ? first.error : "";
+  if (!isTransientWalrusError(err)) return first;
+  await sleep(2_500);
+  return publishJsonEntryOnce(entryName, payload);
 }
 
 /** Publish privacy-preserving run receipt via morse-cli. */
