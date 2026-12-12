@@ -128,11 +128,15 @@ export async function ensureRunReceiptsPublished(runId: string): Promise<EnsureP
   if (needsWalrusReceipt) {
     try {
       const attestation = JSON.parse(run.attestationJson);
-      const morse = await publishRunReceipt(attestation, {
-        status_line: "attested_ok (arc_settled)",
-        arc_tx_hash: run.settleTxHash ?? run.arcTxHash ?? null,
-      });
-      if (morse.ok && morse.view_url) {
+      // Hard-cap Walrus attempt — testnet epoch changes hang publishers for minutes.
+      const morse = await Promise.race([
+        publishRunReceipt(attestation, {
+          status_line: "attested_ok (arc_settled)",
+          arc_tx_hash: run.settleTxHash ?? run.arcTxHash ?? null,
+        }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 12_000)),
+      ]);
+      if (morse && morse.ok && morse.view_url) {
         await prisma.run.update({
           where: { id: run.id },
           data: { morseEntry: morse.entry_name, morseUrl: morse.view_url },
@@ -142,7 +146,14 @@ export async function ensureRunReceiptsPublished(runId: string): Promise<EnsureP
         morseUrl = morse.view_url;
       } else {
         receipt = receipt === "published" ? "published" : "failed";
-        lastError = morse.ok ? "missing view_url" : "reason" in morse ? morse.reason : morse.error;
+        lastError =
+          morse == null
+            ? "Walrus publish timed out (receipt available via API fallback)"
+            : morse.ok
+              ? "missing view_url"
+              : "reason" in morse
+                ? morse.reason
+                : morse.error;
       }
     } catch (e) {
       receipt = receipt === "published" ? "published" : "failed";
@@ -172,8 +183,11 @@ export async function ensureRunReceiptsPublished(runId: string): Promise<EnsureP
     !isWalrusBlobUrl(reportUrl) && Boolean(run.summary?.startsWith("sealedrun-report:v1:"));
   if (needsWalrusReport && run.summary) {
     try {
-      const pub = await publishEncryptedReport({ run_id: run.id, ciphertext: run.summary });
-      if (pub.ok && pub.view_url) {
+      const pub = await Promise.race([
+        publishEncryptedReport({ run_id: run.id, ciphertext: run.summary }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 12_000)),
+      ]);
+      if (pub && pub.ok && pub.view_url) {
         await prisma.run.update({
           where: { id: run.id },
           data: { reportMorseEntry: pub.entry_name, reportMorseUrl: pub.view_url },
@@ -184,7 +198,14 @@ export async function ensureRunReceiptsPublished(runId: string): Promise<EnsureP
       } else {
         report = report === "published" ? "published" : "failed";
         lastError =
-          lastError || (pub.ok ? "missing view_url" : "reason" in pub ? pub.reason : pub.error);
+          lastError ||
+          (pub == null
+            ? "Walrus report publish timed out (ciphertext available via API fallback)"
+            : pub.ok
+              ? "missing view_url"
+              : "reason" in pub
+                ? pub.reason
+                : pub.error);
       }
     } catch (e) {
       report = report === "published" ? "published" : "failed";
