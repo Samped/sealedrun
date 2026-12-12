@@ -8,6 +8,12 @@
       "includeFiles": "morse-runtime/**"
     }
   },
+  "crons": [
+    {
+      "path": "/v1/internal/publish-pending",
+      "schedule": "*/2 * * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",

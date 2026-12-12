@@ -1,8 +1,8 @@
 import { confirmFund, refundRun, settleRun } from "@sealedrun/arc";
-import { publishRunReceipt } from "@sealedrun/morse";
 import { circleAutonomousFundRun } from "./agentWallet.js";
 import type { AttestationBundle } from "@sealedrun/attest";
 import { prisma } from "./db.js";
+import { ensureRunReceiptsPublished } from "./morsePublish.js";
 import { AGENT_TEMPLATES } from "./templates.js";
 import { executeRun, type AgentPolicy } from "./worker/execute.js";
 
@@ -86,8 +86,8 @@ export async function startRunAfterFund(runId: string) {
 
 async function settleAndUpdateMorse(
   runId: string,
-  attestation: AttestationBundle,
-  toolCount: number,
+  _attestation: AttestationBundle,
+  _toolCount: number,
 ) {
   const settle = await settleRun(runId);
   if (!settle.ok) {
@@ -103,24 +103,10 @@ async function settleAndUpdateMorse(
     },
   });
 
-  // Auto-publish the Morse receipt right after Arc settlement, capped so the serverless
-  // invocation stays inside its budget. If the cap hits, the run page publishes it instead
-  // (POST /v1/runs/:id/publish-morse), so a slow Walrus upload never loses the receipt.
-  // Best-effort only — full retries happen on POST /v1/runs/:id/publish-morse from the run page.
-  const morse = await withTimeout(
-    publishRunReceipt(attestation, {
-      status_line: `attested_ok (${toolCount} tools, arc_settled)`,
-      arc_tx_hash: settle.tx_hash,
-    }),
-    45_000,
-  );
-  if (morse && morse.ok) {
-    await prisma.run.update({
-      where: { id: runId },
-      data: { morseUrl: morse.view_url ?? undefined, morseEntry: morse.entry_name },
-    });
-  } else {
-    console.warn("[sealedrun] auto morse receipt deferred to run page", morse && "error" in morse ? morse.error : "timeout");
+  // Auto-publish Morse receipt + encrypted report. Cron + run-page keep retrying if Walrus flakes.
+  const published = await withTimeout(ensureRunReceiptsPublished(runId), 50_000);
+  if (!published || published.receipt === "failed" || published.report === "failed") {
+    console.warn("[sealedrun] auto morse deferred to cron/run-page", published?.error || "timeout");
   }
 }
 

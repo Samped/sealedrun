@@ -7,7 +7,6 @@ import { PaymentStepper } from "../../../../components/PaymentStepper";
 import { api, type Run } from "../../../../lib/api";
 import {
   decryptReport,
-  encryptReport,
   getOrCreateReportKey,
   hasReportKey,
   importReportKey,
@@ -26,7 +25,8 @@ export default function RunDetailPage() {
   const [err, setErr] = useState<string | null>(null);
   const [copiedOutput, setCopiedOutput] = useState(false);
   const [morseMsg, setMorseMsg] = useState<string | null>(null);
-  const morseRequested = useRef(false);
+  const morseInFlight = useRef(false);
+  const morseAttempt = useRef(0);
   const [reportBusy, setReportBusy] = useState(false);
   const [reportMsg, setReportMsg] = useState<string | null>(null);
   const [decryptedReport, setDecryptedReport] = useState<string | null>(null);
@@ -65,51 +65,6 @@ export default function RunDetailPage() {
   }, [run?.summary, keyReady]);
 
   const effectiveSummary = decryptedSummary ?? (run?.summary && !run.summary.startsWith("sealedrun-report:v1:") ? run.summary : null);
-
-  function buildReportPlaintext(r: Run): string {
-    return JSON.stringify(
-      {
-        schema: "sealedrun-report:v1",
-        run_id: r.id,
-        agent: r.agent_name,
-        template: r.agent_template,
-        status: r.status,
-        payment_status: r.payment_status,
-        price_usdc: r.price_usdc_display,
-        summary: r.summary,
-        arc_settle_tx: r.settle_tx_hash,
-        arc_escrow_tx: r.escrow_tx_hash,
-        compose_hash: r.compose_hash,
-        attestation: r.attestation,
-        action_log: r.action_log,
-        generated_at: new Date().toISOString(),
-      },
-      null,
-      2,
-    );
-  }
-
-  async function publishEncryptedToWalrus() {
-    if (!run) return;
-    setReportBusy(true);
-    setReportMsg("Encrypting report in your browser…");
-    try {
-      const key = getOrCreateReportKey();
-      setKeyReady(true);
-      const envelope = await encryptReport(buildReportPlaintext(run), key);
-      setReportMsg("Publishing ciphertext to Walrus through Morse…");
-      await api(`/v1/runs/${run.id}/publish-report`, {
-        method: "POST",
-        body: JSON.stringify({ ciphertext: envelope }),
-      });
-      await load();
-      setReportMsg("Encrypted report published to Walrus.");
-    } catch (e) {
-      setReportMsg(e instanceof Error ? e.message : "Encrypted publish failed");
-    } finally {
-      setReportBusy(false);
-    }
-  }
 
   async function decryptFromWalrus() {
     if (!run?.report_morse_url) return;
@@ -159,74 +114,74 @@ export default function RunDetailPage() {
     setRun(r);
   }, [id]);
 
-  async function publishMorseReceipt(opts?: { force?: boolean }) {
-    if (!id || !run) return;
-    if (run.morse_entry) return;
-    if (!opts?.force && morseRequested.current) return;
-    morseRequested.current = true;
-    const maxAttempts = 4;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      setMorseMsg(`Publishing Morse receipt… (${attempt}/${maxAttempts}, Walrus may take ~30s)`);
-      try {
-        const r = await api<{ ok: boolean; error?: string }>(`/v1/runs/${id}/publish-morse`, {
-          method: "POST",
-          signal: AbortSignal.timeout(55_000),
-        });
-        if (r.ok) {
-          setMorseMsg(null);
-          await load().catch(() => {});
-          return;
-        }
-        const err = r.error || "Morse publish failed";
-        if (attempt === maxAttempts) {
-          setMorseMsg(err);
-          break;
-        }
-        setMorseMsg(`Walrus busy — retry ${attempt + 1}/${maxAttempts}…`);
-        await new Promise((r) => setTimeout(r, 2_000 * attempt));
-      } catch (e) {
-        const err =
-          e instanceof Error
-            ? e.name === "TimeoutError" || e.name === "AbortError"
-              ? "Walrus upload timed out"
-              : e.message
-            : "Morse publish failed";
-        if (attempt === maxAttempts) {
-          setMorseMsg(err);
-          break;
-        }
-        setMorseMsg(`Walrus busy — retry ${attempt + 1}/${maxAttempts}…`);
-        await new Promise((r) => setTimeout(r, 2_000 * attempt));
-      }
-    }
-    await load().catch(() => {});
-  }
-
-  // Publish the Morse receipt once the run is attested, in its own API invocation.
-  useEffect(() => {
-    if (!run || !id) return;
-    if (run.status !== "attested_ok" || run.morse_entry || morseRequested.current) return;
-    void publishMorseReceipt();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run, id]);
-
+  // Fully automatic: keep publishing + polling until Morse receipt (and encrypted report) land.
   useEffect(() => {
     void load().catch((e) => setErr(e instanceof Error ? e.message : "Failed to load run"));
   }, [load]);
 
   useEffect(() => {
-    if (!run) return;
-    if (
-      ["attested_ok", "failed"].includes(run.status) &&
-      ["settled", "refunded"].includes(run.payment_status)
-    ) {
-      return;
-    }
+    if (!run || !id) return;
+
+    const needsReceipt = run.status === "attested_ok" && !run.morse_entry;
+    const needsReport =
+      run.status === "attested_ok" &&
+      !run.report_morse_url &&
+      Boolean(run.summary?.startsWith("sealedrun-report:v1:"));
+    const needsPublish = needsReceipt || needsReport;
+    const stillRunning = !["attested_ok", "failed"].includes(run.status) ||
+      !["settled", "refunded", "unpaid"].includes(run.payment_status);
+
+    if (!needsPublish && !stillRunning) return;
+
+    let cancelled = false;
+
+    const tick = async () => {
+      if (cancelled) return;
+      await load().catch(() => {});
+      if (cancelled || morseInFlight.current) return;
+      if (!needsPublish) return;
+
+      morseInFlight.current = true;
+      morseAttempt.current += 1;
+      const n = morseAttempt.current;
+      setMorseMsg(`Publishing automatically… (attempt ${n})`);
+      try {
+        await api<{ ok: boolean; error?: string }>(`/v1/runs/${id}/publish-morse`, {
+          method: "POST",
+          signal: AbortSignal.timeout(55_000),
+        });
+        if (!cancelled) {
+          setMorseMsg(null);
+          await load().catch(() => {});
+        }
+      } catch {
+        if (!cancelled) {
+          setMorseMsg(`Walrus busy — retrying automatically… (attempt ${n})`);
+        }
+      } finally {
+        morseInFlight.current = false;
+      }
+    };
+
+    void tick();
+    const pollMs = needsPublish ? 8_000 : 2_000;
     const t = setInterval(() => {
-      void load().catch(() => {});
-    }, 2000);
-    return () => clearInterval(t);
-  }, [run, load]);
+      void tick();
+    }, pollMs);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [
+    run?.id,
+    run?.status,
+    run?.payment_status,
+    run?.morse_entry,
+    run?.report_morse_url,
+    run?.summary,
+    id,
+    load,
+  ]);
 
   if (!run) {
     return <div className="dash-empty">{err || "Loading run details…"}</div>;
@@ -566,25 +521,8 @@ export default function RunDetailPage() {
                   </span>
                 )
               ) : (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                  <span className="mono muted" title={morseMsg || undefined}>
-                    {morseMsg &&
-                    !morseMsg.startsWith("Publishing") &&
-                    !morseMsg.startsWith("Walrus busy")
-                      ? `failed: ${morseMsg.slice(0, 140)}`
-                      : morseMsg || "pending"}
-                  </span>
-                  {morseMsg &&
-                  !morseMsg.startsWith("Publishing") &&
-                  !morseMsg.startsWith("Walrus busy") ? (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => void publishMorseReceipt({ force: true })}
-                    >
-                      Retry Morse
-                    </button>
-                  ) : null}
+                <span className="mono muted" title={morseMsg || undefined}>
+                  {morseMsg || "Publishing automatically…"}
                 </span>
               )}
             </div>
@@ -636,11 +574,6 @@ export default function RunDetailPage() {
             <button type="button" className="btn btn-ghost btn-sm" onClick={restoreReportKey}>
               Restore key
             </button>
-            {run.status === "attested_ok" && !run.report_morse_url ? (
-              <button type="button" className="btn btn-dark btn-sm" onClick={publishEncryptedToWalrus} disabled={reportBusy}>
-                Encrypt & publish to Walrus
-              </button>
-            ) : null}
             {run.report_morse_url ? (
               <button type="button" className="btn btn-dark btn-sm" onClick={decryptFromWalrus} disabled={reportBusy}>
                 Decrypt from Walrus
@@ -650,9 +583,14 @@ export default function RunDetailPage() {
         </div>
         <div className="dash-panel-body" style={{ display: "grid", gap: "0.6rem" }}>
           <p className="muted" style={{ margin: 0, fontSize: "0.8rem" }}>
-            The report is encrypted in your browser with AES-256-GCM before upload. Walrus stores only ciphertext.
-            The key stays in this browser. Download a backup, or you will lose access to the encrypted report.
+            The TEE encrypts the report inside Intel TDX; SealedRun publishes that ciphertext to Walrus automatically.
+            Decrypt only happens in your browser with your local report key — backup the key or you lose access.
           </p>
+          {!run.report_morse_url && run.status === "attested_ok" ? (
+            <div className="mono muted" style={{ fontSize: "0.78rem" }}>
+              {morseMsg || "Publishing encrypted report automatically…"}
+            </div>
+          ) : null}
           {reportMsg ? <div className="mono" style={{ fontSize: "0.78rem" }}>{reportMsg}</div> : null}
           {run.report_morse_entry ? (
             <div className="mono muted" style={{ fontSize: "0.74rem", wordBreak: "break-all" }}>
@@ -751,7 +689,7 @@ export default function RunDetailPage() {
                       {run.morse_entry || "Open →"}
                     </a>
                   ) : (
-                    <span className="mono muted">{run.morse_entry || "Not published"}</span>
+                    <span className="mono muted">{run.morse_entry || morseMsg || "Publishing automatically…"}</span>
                   )}
                 </div>
                 <div className="kv-row">
