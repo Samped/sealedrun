@@ -99,7 +99,8 @@ async function publishViaHttpPublisher(
   payload: object,
 ): Promise<MorsePublishResult> {
   const bytes = Buffer.from(JSON.stringify(payload), "utf8");
-  const epochs = process.env.WALRUS_EPOCHS?.trim() || "1";
+  // Testnet epochs last ~1 day; 1 epoch receipts vanish quickly (404). Default 14 (~2 weeks).
+  const epochs = process.env.WALRUS_EPOCHS?.trim() || "14";
   const publishers = publisherBases();
   if (!publishers.length) {
     return { ok: false, error: "No Walrus HTTP publishers configured for this network" };
@@ -113,7 +114,7 @@ async function publishViaHttpPublisher(
         method: "PUT",
         headers: { "content-type": "application/json", accept: "application/json" },
         body: bytes,
-        signal: AbortSignal.timeout(12_000),
+        signal: AbortSignal.timeout(25_000),
       });
       const text = await res.text();
       if (res.status === 429) {
@@ -221,7 +222,7 @@ async function publishViaMorseCli(
     "-C",
     collection,
     "--epochs",
-    process.env.WALRUS_EPOCHS?.trim() || "1",
+    process.env.WALRUS_EPOCHS?.trim() || "14",
   ];
   const bundled = await resolveBundledMorseCli(path);
   if (bundled) {

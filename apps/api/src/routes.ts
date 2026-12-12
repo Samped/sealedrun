@@ -3,7 +3,11 @@ import type { Request } from "express";
 import { z } from "zod";
 import { paymentConfigPublic, readUsdcBalance, runIdToBytes32 } from "@sealedrun/arc";
 import { publishEncryptedReport } from "@sealedrun/morse";
-import { ensureRunReceiptsPublished, publishPendingRuns } from "./morsePublish.js";
+import {
+  buildRunReceiptPayload,
+  ensureRunReceiptsPublished,
+  publishPendingRuns,
+} from "./morsePublish.js";
 import { prisma } from "./db.js";
 import {
   requireAuth,
@@ -629,6 +633,53 @@ router.post("/v1/runs/:id/publish-morse", requireAuth, async (req, res) => {
     });
   } catch (e) {
     res.status(500).json({ ok: false, error: e instanceof Error ? e.message : "Morse publish failed" });
+  }
+});
+
+/**
+ * Public privacy-preserving run receipt (same JSON shape as Walrus/Morse blob).
+ * Used while Walrus testnet is unavailable; upgraded to a Walrus blob URL when publish succeeds.
+ */
+router.get("/v1/receipts/:id", async (req, res) => {
+  try {
+    const run = await prisma.run.findUnique({ where: { id: paramId(req) } });
+    if (!run || run.status !== "attested_ok" || !run.attestationJson) {
+      res.status(404).json({ error: "Receipt not found" });
+      return;
+    }
+    res.setHeader("cache-control", "public, max-age=60");
+    res.json(
+      buildRunReceiptPayload({
+        id: run.id,
+        attestationJson: run.attestationJson,
+        settleTxHash: run.settleTxHash,
+        arcTxHash: run.arcTxHash,
+      }),
+    );
+  } catch (e) {
+    res.status(500).json({ error: e instanceof Error ? e.message : "Receipt failed" });
+  }
+});
+
+/** Public TEE ciphertext report envelope (no decryption key — ciphertext only). */
+router.get("/v1/receipts/:id/report", async (req, res) => {
+  try {
+    const run = await prisma.run.findUnique({ where: { id: paramId(req) } });
+    if (!run || run.status !== "attested_ok" || !run.summary?.startsWith("sealedrun-report:v1:")) {
+      res.status(404).json({ error: "Encrypted report not found" });
+      return;
+    }
+    res.setHeader("cache-control", "public, max-age=60");
+    res.json({
+      schema: "sealedrun-report-enc:v1",
+      kind: "encrypted_report",
+      run_id: run.id,
+      cipher: "AES-256-GCM",
+      ciphertext: run.summary,
+      published_at: run.completedAt?.toISOString() ?? new Date().toISOString(),
+    });
+  } catch (e) {
+    res.status(500).json({ error: e instanceof Error ? e.message : "Report failed" });
   }
 });
 
