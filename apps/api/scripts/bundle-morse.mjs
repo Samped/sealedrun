@@ -31,4 +31,15 @@ await build({
   },
 });
 copyFileSync(wasmSrc, path.join(outDir, "walrus_wasm_bg.wasm"));
-console.log("[bundle-morse] wrote", outDir);
+
+// Walrus UploadRelayClient / StorageNodeClient default to 30s, which aborts
+// startBlobUpload under testnet load. Raise to 120s in the bundled CLI.
+const cliOut = path.join(outDir, "morse-cli.mjs");
+const { readFileSync, writeFileSync } = await import("node:fs");
+const bundled = readFileSync(cliOut, "utf8");
+const patched = bundled.replaceAll(
+  "this.#timeout = timeout ?? 3e4",
+  "this.#timeout = timeout ?? 12e4",
+);
+writeFileSync(cliOut, patched);
+console.log("[bundle-morse] wrote", outDir, "(relay timeout patched to 120s)");

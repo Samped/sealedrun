@@ -45,10 +45,111 @@ export type MorsePublishResult =
   | { ok: false; error: string };
 
 export function morseConfigured(): boolean {
-  return Boolean(
-    process.env.MORSE_PRIVATE_KEY?.trim() &&
-      process.env.MORSE_PUBLICATION?.trim(),
+  // HTTP Walrus publishers work without a Sui key; Morse CLI needs the key for CMS indexing.
+  return true;
+}
+
+function aggregatorBase(): string {
+  return (
+    process.env.WALRUS_AGGREGATOR?.trim() ||
+    (process.env.MORSE_NETWORK === "mainnet"
+      ? "https://aggregator.walrus-mainnet.walrus.space"
+      : "https://aggregator.walrus-testnet.walrus.space")
   );
+}
+
+/** Testnet HTTP publishers (Mysten + community). Tried in order; 429/5xx rotate. */
+function publisherBases(): string[] {
+  const fromEnv = (process.env.WALRUS_PUBLISHERS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (fromEnv.length) return fromEnv;
+  if (process.env.MORSE_NETWORK === "mainnet") {
+    // No public Mainnet publisher — Morse CLI / upload relay only.
+    return [];
+  }
+  return [
+    "https://publisher.walrus-testnet.walrus.space",
+    "https://publisher.testnet.walrus.atalma.io",
+    "https://walrus-testnet-publisher.stakeme.pro",
+    "https://walrus-testnet-publisher.everstake.one",
+    "https://wal-publisher-testnet.staketab.org",
+  ];
+}
+
+function extractBlobId(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const o = body as Record<string, unknown>;
+  if (typeof o.blobId === "string") return o.blobId;
+  const newly = o.newlyCreated as Record<string, unknown> | undefined;
+  const blobObject = newly?.blobObject as Record<string, unknown> | undefined;
+  if (typeof blobObject?.blobId === "string") return blobObject.blobId;
+  const already = o.alreadyCertified as Record<string, unknown> | undefined;
+  if (typeof already?.blobId === "string") return already.blobId;
+  return null;
+}
+
+/**
+ * Primary path: store JSON on Walrus via HTTP publishers.
+ * Avoids morse-cli's UploadRelayClient 30s abort (walrus.startBlobUpload).
+ */
+async function publishViaHttpPublisher(
+  entryName: string,
+  payload: object,
+): Promise<MorsePublishResult> {
+  const bytes = Buffer.from(JSON.stringify(payload), "utf8");
+  const epochs = process.env.WALRUS_EPOCHS?.trim() || "1";
+  const publishers = publisherBases();
+  if (!publishers.length) {
+    return { ok: false, error: "No Walrus HTTP publishers configured for this network" };
+  }
+
+  const errors: string[] = [];
+  for (const base of publishers) {
+    const url = `${base.replace(/\/$/, "")}/v1/blobs?epochs=${encodeURIComponent(epochs)}`;
+    try {
+      const res = await fetch(url, {
+        method: "PUT",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: bytes,
+        signal: AbortSignal.timeout(12_000),
+      });
+      const text = await res.text();
+      if (res.status === 429) {
+        errors.push(`${base}: rate limited`);
+        continue;
+      }
+      if (!res.ok) {
+        errors.push(`${base}: HTTP ${res.status} ${text.slice(0, 120)}`);
+        continue;
+      }
+      let parsed: unknown = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        errors.push(`${base}: non-JSON response`);
+        continue;
+      }
+      const blobId = extractBlobId(parsed);
+      if (!blobId) {
+        errors.push(`${base}: missing blobId`);
+        continue;
+      }
+      return {
+        ok: true,
+        entry_name: entryName,
+        view_url: `${aggregatorBase().replace(/\/$/, "")}/v1/blobs/${blobId}`,
+        tx: blobId,
+      };
+    } catch (e) {
+      errors.push(`${base}: ${e instanceof Error ? e.message : "fetch failed"}`);
+    }
+  }
+  return {
+    ok: false,
+    error: `Walrus HTTP publishers unavailable: ${errors.slice(0, 4).join(" | ")}`.slice(0, 500),
+  };
 }
 
 type PathModule = typeof import("node:path");
@@ -73,11 +174,12 @@ async function resolveBundledMorseCli(path: PathModule): Promise<string | null> 
   return null;
 }
 
-async function publishJsonEntryOnce(
+/** Secondary path: Morse CMS index via CLI (needs funded Sui key). */
+async function publishViaMorseCli(
   entryName: string,
   payload: object,
 ): Promise<MorsePublishResult> {
-  if (!morseConfigured()) {
+  if (!process.env.MORSE_PRIVATE_KEY?.trim() || !process.env.MORSE_PUBLICATION?.trim()) {
     return {
       ok: false,
       skipped: true,
@@ -97,18 +199,18 @@ async function publishJsonEntryOnce(
   let cmd = "morse";
   const pubId = process.env.MORSE_PUBLICATION!.trim();
   const collection = (process.env.MORSE_COLLECTION || "runs").trim();
-  // Prefer Mysten's public testnet/mainnet upload relay; "auto" sometimes picks a flaky peer.
   const uploadRelay =
+    process.env.MORSE_WALRUS_UPLOAD_RELAY?.trim() ||
     process.env.MORSE_UPLOAD_RELAY?.trim() ||
-    (process.env.MORSE_NETWORK === "mainnet"
-      ? "https://upload-relay.mainnet.walrus.space"
-      : "https://upload-relay.testnet.walrus.space");
+    "auto";
   let args = [
     "--json",
     "-q",
     "--yes",
     "--upload-relay",
     uploadRelay,
+    "--max-tip",
+    process.env.MORSE_WALRUS_MAX_TIP?.trim() || "10000000",
     "entry",
     "add",
     safeName,
@@ -119,10 +221,8 @@ async function publishJsonEntryOnce(
     "-C",
     collection,
     "--epochs",
-    "1",
+    process.env.WALRUS_EPOCHS?.trim() || "1",
   ];
-  // Prefer the single-file bundle produced at build time (apps/api/scripts/bundle-morse.mjs),
-  // which ships inside the serverless function. Falls back to the installed package bin.
   const bundled = await resolveBundledMorseCli(path);
   if (bundled) {
     cmd = process.execPath;
@@ -141,7 +241,7 @@ async function publishJsonEntryOnce(
         args = [path.resolve(path.dirname(pkgPath), binRel), ...args];
       }
     } catch {
-      // fallback to global `morse` binary on PATH (local dev only)
+      // global `morse` on PATH
     }
   }
 
@@ -152,9 +252,13 @@ async function publishJsonEntryOnce(
       MORSE_PUBLICATION: process.env.MORSE_PUBLICATION,
       MORSE_COLLECTION: process.env.MORSE_COLLECTION || "runs",
       MORSE_PRIVATE_KEY: process.env.MORSE_PRIVATE_KEY,
-      // Serverless filesystems are read-only except /tmp; keep CLI config writes there.
       ...(process.env.VERCEL
-        ? { HOME: "/tmp", XDG_CONFIG_HOME: "/tmp/.config", XDG_DATA_HOME: "/tmp/.local/share", XDG_STATE_HOME: "/tmp/.local/state" }
+        ? {
+            HOME: "/tmp",
+            XDG_CONFIG_HOME: "/tmp/.config",
+            XDG_DATA_HOME: "/tmp/.local/share",
+            XDG_STATE_HOME: "/tmp/.local/state",
+          }
         : {}),
     };
     const child = spawn(cmd, args, { env, stdio: ["ignore", "pipe", "pipe"] });
@@ -168,15 +272,15 @@ async function publishJsonEntryOnce(
       void tmp.unlink(file).catch(() => {});
       resolve(result);
     };
-    // Fail fast so the run page can retry across fresh serverless invocations.
+    // Bundled CLI patches UploadRelay timeout to 120s; keep outer cap slightly above.
     const timer = setTimeout(() => {
       try {
         child.kill("SIGKILL");
       } catch {
         // ignore
       }
-      finish({ ok: false, error: "morse CLI timed out after 35s (Walrus upload relay)" });
-    }, 35_000);
+      finish({ ok: false, error: "morse CLI timed out after 130s (Walrus upload)" });
+    }, 130_000);
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (err += d));
     child.on("close", (code) => {
@@ -215,15 +319,39 @@ async function publishJsonEntryOnce(
   });
 }
 
-/** Single attempt per invocation — frontend / callers retry across separate requests. */
+/**
+ * Publish JSON to Walrus: HTTP publishers first (reliable under relay timeouts),
+ * then Morse CLI for CMS indexing when keys are configured.
+ */
 async function publishJsonEntry(
   entryName: string,
   payload: object,
 ): Promise<MorsePublishResult> {
-  return publishJsonEntryOnce(entryName, payload);
+  const safeName = entryName.replace(/[^a-zA-Z0-9-_]/g, "-").slice(0, 80);
+  const http = await publishViaHttpPublisher(safeName, payload);
+  if (http.ok) return http;
+
+  const httpErr = "error" in http ? http.error : "";
+  // When publishers are rate-limited, Morse CLI hits the same congested Walrus — skip it.
+  if (httpErr.includes("rate limited") && !process.env.MORSE_CLI_FALLBACK?.trim()) {
+    return { ok: false, error: httpErr };
+  }
+
+  const cli = await publishViaMorseCli(safeName, payload);
+  if (cli.ok) return cli;
+  if ("skipped" in cli && cli.skipped) {
+    return { ok: false, error: httpErr || "Walrus publish failed" };
+  }
+  return {
+    ok: false,
+    error: [httpErr, "error" in cli ? cli.error : null]
+      .filter(Boolean)
+      .join(" || ")
+      .slice(0, 500),
+  };
 }
 
-/** Publish privacy-preserving run receipt via morse-cli. */
+/** Publish privacy-preserving run receipt via Walrus (+ Morse when available). */
 export async function publishRunReceipt(
   bundle: AttestationBundle,
   extra?: { status_line?: string; arc_tx_hash?: string | null },
@@ -272,9 +400,8 @@ export async function publishRoomReceipt(input: {
 }
 
 /**
- * Publish an ENCRYPTED agent report to Walrus through Morse.
- * `ciphertext` is a `sealedrun-report:v1:` envelope produced in the user's browser
- * (AES-256-GCM with a user-held key). Walrus only ever stores this ciphertext.
+ * Publish an ENCRYPTED agent report to Walrus.
+ * `ciphertext` is a `sealedrun-report:v1:` envelope (AES-256-GCM, user-held key).
  */
 export async function publishEncryptedReport(input: {
   run_id: string;

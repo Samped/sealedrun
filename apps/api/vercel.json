@@ -11,7 +11,7 @@
   "crons": [
     {
       "path": "/v1/internal/publish-pending",
-      "schedule": "*/2 * * * *"
+      "schedule": "*/10 * * * *"
     }
   ],
   "rewrites": [

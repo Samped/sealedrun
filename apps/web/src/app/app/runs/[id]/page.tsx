@@ -114,7 +114,7 @@ export default function RunDetailPage() {
     setRun(r);
   }, [id]);
 
-  // Fully automatic: keep publishing + polling until Morse receipt (and encrypted report) land.
+  // Fully automatic: poll for status; publish at most once per ~90s (Walrus 429s if hammered).
   useEffect(() => {
     void load().catch((e) => setErr(e instanceof Error ? e.message : "Failed to load run"));
   }, [load]);
@@ -128,35 +128,46 @@ export default function RunDetailPage() {
       !run.report_morse_url &&
       Boolean(run.summary?.startsWith("sealedrun-report:v1:"));
     const needsPublish = needsReceipt || needsReport;
-    const stillRunning = !["attested_ok", "failed"].includes(run.status) ||
+    const stillRunning =
+      !["attested_ok", "failed"].includes(run.status) ||
       !["settled", "refunded", "unpaid"].includes(run.payment_status);
 
     if (!needsPublish && !stillRunning) return;
 
     let cancelled = false;
+    let lastPublishAt = 0;
 
     const tick = async () => {
       if (cancelled) return;
       await load().catch(() => {});
       if (cancelled || morseInFlight.current) return;
-      if (!needsPublish) return;
+      if (!(needsReceipt || needsReport)) return;
+
+      const now = Date.now();
+      if (now - lastPublishAt < 90_000 && morseAttempt.current > 0) return;
 
       morseInFlight.current = true;
+      lastPublishAt = now;
       morseAttempt.current += 1;
       const n = morseAttempt.current;
-      setMorseMsg(`Publishing automatically… (attempt ${n})`);
+      setMorseMsg(n === 1 ? "Publishing to Walrus…" : "Walrus network busy — queued, retrying…");
       try {
         await api<{ ok: boolean; error?: string }>(`/v1/runs/${id}/publish-morse`, {
           method: "POST",
-          signal: AbortSignal.timeout(55_000),
+          signal: AbortSignal.timeout(100_000),
         });
         if (!cancelled) {
           setMorseMsg(null);
           await load().catch(() => {});
         }
-      } catch {
+      } catch (e) {
         if (!cancelled) {
-          setMorseMsg(`Walrus busy — retrying automatically… (attempt ${n})`);
+          const msg = (e instanceof Error ? e.message : "").toLowerCase();
+          setMorseMsg(
+            msg.includes("rate") || msg.includes("429") || msg.includes("epoch") || msg.includes("not_registered")
+              ? "Walrus epoch/rate limit — receipt queued, publishing automatically…"
+              : "Walrus busy — receipt queued, publishing automatically…",
+          );
         }
       } finally {
         morseInFlight.current = false;
@@ -164,10 +175,9 @@ export default function RunDetailPage() {
     };
 
     void tick();
-    const pollMs = needsPublish ? 8_000 : 2_000;
     const t = setInterval(() => {
       void tick();
-    }, pollMs);
+    }, needsPublish ? 20_000 : 2_000);
     return () => {
       cancelled = true;
       clearInterval(t);
